@@ -1028,6 +1028,7 @@ app.get('/api/auth/oauth/github/callback', async (req, res) => {
   } catch (err) { res.status(500).send('GitHub login failed: ' + err.message); }
 });
 
+// NOOR-O AI Assistant with automatic resilient model fallback cascade
 app.post('/api/noor/chat', async (req, res) => {
   const user = getAuthUser(req);
   const role = (user && user.role === 'teacher') ? 'teacher' : 'student';
@@ -1035,7 +1036,7 @@ app.post('/api/noor/chat', async (req, res) => {
 
   if (!apiKey) {
     return res.json({
-      reply: 'NOOR-O AI is currently offline because no Gemma API key is configured on the server. For assistance, please email challenge.support.xyz@gmail.com.',
+      reply: 'NOOR-O AI is currently offline because no Gemma/Gemini API key is configured on the server. For assistance, please email challenge.support.xyz@gmail.com.',
       generatedChallenge: null
     });
   }
@@ -1115,40 +1116,60 @@ Your job:
   }
   contents.push({ role: 'user', parts: [{ text: cleanMsg }] });
 
-  const model = (process.env.GEMMA_MODEL || 'gemma-4-26b-a4b-it').trim();
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  // Model cascade: try configured model first, then fall back on 503/429
+  const configured = (process.env.GEMMA_MODEL || 'gemma-4-26b-a4b-it').trim();
+  const modelsToTry = [...new Set([
+    configured,
+    'gemini-2.5-flash',
+    'gemma-4-31b-it',
+    'gemini-2.0-flash',
+    'gemma-4-26b-a4b-it'
+  ])];
 
-  try {
-    const apiRes = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents,
-        generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
-      })
-    });
-    const data = await apiRes.json();
-    if (!apiRes.ok) {
-      return res.json({
-        reply: `I ran into a technical issue reaching Google's Gemma service (${(data && data.error && data.error.message) || apiRes.status}). If this keeps happening, please email challenge.support.xyz@gmail.com.`,
-        generatedChallenge: null
+  let lastErrorMsg = '';
+
+  for (const candidateModel of modelsToTry) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const apiRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents,
+          generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+        })
       });
+
+      const data = await apiRes.json();
+
+      if (apiRes.status === 503 || apiRes.status === 429) {
+        lastErrorMsg = (data && data.error && data.error.message) || `Status ${apiRes.status}`;
+        continue; // Try next model in cascade
+      }
+
+      if (!apiRes.ok) {
+        lastErrorMsg = (data && data.error && data.error.message) || `HTTP ${apiRes.status}`;
+        continue;
+      }
+
+      const candidate = data && data.candidates && data.candidates[0];
+      const parts = (candidate && candidate.content && candidate.content.parts) || [];
+      const replyText = parts.map(p => p.text || '').join('').trim();
+      if (!replyText) continue;
+
+      const generatedChallenge = role === 'teacher' ? extractChallengeFromAiReply(replyText) : null;
+      return res.json({ reply: replyText, generatedChallenge });
+    } catch (err) {
+      lastErrorMsg = err.message || 'Network error';
     }
-    const candidate = data && data.candidates && data.candidates[0];
-    const parts = (candidate && candidate.content && candidate.content.parts) || [];
-    const replyText = parts.map(p => p.text || '').join('').trim()
-      || 'Sorry, I could not generate a response right now. If you need help, please email challenge.support.xyz@gmail.com.';
-    const generatedChallenge = role === 'teacher' ? extractChallengeFromAiReply(replyText) : null;
-    res.json({ reply: replyText, generatedChallenge });
-  } catch (err) {
-    res.json({
-      reply: 'I encountered a connection error. If this issue persists, please email challenge.support.xyz@gmail.com.',
-      generatedChallenge: null
-    });
   }
+
+  res.json({
+    reply: `NOOR-O is experiencing temporary capacity issues on all models (${lastErrorMsg}). Please try again in a moment, or email challenge.support.xyz@gmail.com for direct assistance.`,
+    generatedChallenge: null
+  });
 });
 
-// Strict .json-only import endpoint
 app.post('/api/challenges/parse-import', (req, res) => {
   const user = requireTeacher(req, res);
   if (!user) return;

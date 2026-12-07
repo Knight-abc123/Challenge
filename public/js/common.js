@@ -599,16 +599,18 @@ async function initNotifications(options = {}) {
   return { renderNotifications, fetchNotifications };
 }
 
+// 100% Symmetrically Centered NOOR-O Face SVG with self-contained circular frame
 const NOOR_FACE_SVG = `
-  <svg viewBox="0 0 100 100" aria-hidden="true">
-    <path d="M50 15 C28 15 20 32 20 54 C20 74 32 85 50 85 C68 85 80 74 80 54 C80 32 72 15 50 15 Z" fill="#ffffff" stroke="#09090b" stroke-width="5"/>
-    <circle cx="38" cy="48" r="5" fill="#09090b"/>
-    <circle cx="62" cy="48" r="5" fill="#09090b"/>
-    <circle cx="40" cy="46" r="1.5" fill="#ffffff"/>
-    <circle cx="64" cy="46" r="1.5" fill="#ffffff"/>
-    <path d="M46 58 Q50 63 54 58" stroke="#09090b" stroke-width="4" stroke-linecap="round" fill="none"/>
-    <ellipse cx="32" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
-    <ellipse cx="68" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
+  <svg viewBox="0 0 100 100" style="display:block;width:100%;height:100%;margin:0 auto;" aria-hidden="true">
+    <circle cx="50" cy="50" r="47" fill="var(--surface)" stroke="var(--text)" stroke-width="4.5"/>
+    <path d="M50 20 C34 20 27 34 27 50 C27 68 37 77 50 77 C63 77 73 68 73 50 C73 34 66 20 50 20 Z" fill="#ffffff" stroke="#09090b" stroke-width="4"/>
+    <circle cx="41" cy="48" r="4" fill="#09090b"/>
+    <circle cx="59" cy="48" r="4" fill="#09090b"/>
+    <circle cx="42.5" cy="46.5" r="1.3" fill="#ffffff"/>
+    <circle cx="60.5" cy="46.5" r="1.3" fill="#ffffff"/>
+    <path d="M47 56 Q50 60 53 56" stroke="#09090b" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <ellipse cx="36" cy="53" rx="2.8" ry="1.4" fill="#d4d4d8"/>
+    <ellipse cx="64" cy="53" rx="2.8" ry="1.4" fill="#d4d4d8"/>
   </svg>
 `;
 
@@ -620,7 +622,18 @@ function initMascotCompanion() {
   mascotEl.id = 'mascotWidget';
   mascotEl.className = 'mascot-container';
   mascotEl.innerHTML = `
-    <div class="mascot-avatar" id="mascotAvatar">${NOOR_FACE_SVG}</div>
+    <div class="mascot-avatar" id="mascotAvatar">
+      <svg viewBox="0 0 100 100" style="display:block;width:100%;height:100%;">
+        <path d="M50 15 C28 15 20 32 20 54 C20 74 32 85 50 85 C68 85 80 74 80 54 C80 32 72 15 50 15 Z" fill="#ffffff" stroke="#09090b" stroke-width="5"/>
+        <circle cx="38" cy="48" r="5" fill="#09090b"/>
+        <circle cx="62" cy="48" r="5" fill="#09090b"/>
+        <circle cx="40" cy="46" r="1.5" fill="#ffffff"/>
+        <circle cx="64" cy="46" r="1.5" fill="#ffffff"/>
+        <path d="M46 58 Q50 63 54 58" stroke="#09090b" stroke-width="4" stroke-linecap="round" fill="none"/>
+        <ellipse cx="32" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
+        <ellipse cx="68" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
+      </svg>
+    </div>
     <div class="mascot-bubble" id="mascotBubble">
       <span id="mascotText"></span>
     </div>
@@ -679,7 +692,7 @@ function initNoorAiAssistant(options = {}) {
   fab.className = 'noor-ai-fab';
   fab.setAttribute('aria-label', 'Open NOOR-O AI Assistant');
   fab.title = 'NOOR-O AI';
-  fab.innerHTML = NOOR_FACE_SVG;
+  fab.innerHTML = NOOR_FACE_SVG.trim();
   document.body.appendChild(fab);
 
   const panel = document.createElement('div');
@@ -688,7 +701,7 @@ function initNoorAiAssistant(options = {}) {
   panel.innerHTML = `
     <div class="noor-ai-header">
       <div class="noor-ai-title-wrap">
-        <span class="noor-ai-mini-face">${NOOR_FACE_SVG}</span>
+        <span class="noor-ai-mini-face">${NOOR_FACE_SVG.trim()}</span>
         <strong style="font-size:0.92rem;">NOOR-O</strong>
         <span class="badge">${role === 'teacher' ? 'Teacher AI' : 'Study Buddy'}</span>
       </div>
@@ -767,7 +780,9 @@ function initNoorAiAssistant(options = {}) {
       </div>
     `;
     msgsEl.querySelectorAll('.noor-chip').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        e.preventDefault();
         inputEl.value = btn.textContent;
         sendMessage();
       });
@@ -807,7 +822,8 @@ function initNoorAiAssistant(options = {}) {
           </div>
         `;
         const upBtn = card.querySelector('.noor-upload-btn');
-        upBtn.addEventListener('click', async () => {
+        upBtn.addEventListener('click', async e => {
+          e.stopPropagation();
           upBtn.disabled = true;
           upBtn.textContent = 'Uploading...';
           try {
@@ -838,7 +854,10 @@ function initNoorAiAssistant(options = {}) {
             upBtn.textContent = 'Upload to Challenges';
           }
         });
-        card.querySelector('.noor-dl-btn').addEventListener('click', () => downloadGeneratedJson(ch));
+        card.querySelector('.noor-dl-btn').addEventListener('click', e => {
+          e.stopPropagation();
+          downloadGeneratedJson(ch);
+        });
         wrap.appendChild(card);
       }
       msgsEl.appendChild(wrap);
@@ -911,8 +930,14 @@ function initNoorAiAssistant(options = {}) {
       msgsEl.scrollTop = msgsEl.scrollHeight;
     }
   });
-  closeBtn.addEventListener('click', () => panel.classList.remove('open'));
-  clearBtn.addEventListener('click', () => {
+
+  closeBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    panel.classList.remove('open');
+  });
+
+  clearBtn.addEventListener('click', e => {
+    e.stopPropagation();
     chatHistory.length = 0;
     renderMessages();
   });
@@ -927,12 +952,18 @@ function initNoorAiAssistant(options = {}) {
       sendMessage();
     }
   });
-  sendBtn.addEventListener('click', sendMessage);
+  sendBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    sendMessage();
+  });
 
   document.addEventListener('click', e => {
-    if (panel.classList.contains('open') && !panel.contains(e.target) && !fab.contains(e.target)) {
-      panel.classList.remove('open');
+    if (!panel.classList.contains('open')) return;
+    const path = e.composedPath ? e.composedPath() : [];
+    if (path.includes(panel) || path.includes(fab) || panel.contains(e.target) || fab.contains(e.target)) {
+      return;
     }
+    panel.classList.remove('open');
   });
 
   renderMessages();
