@@ -576,7 +576,7 @@ html.low-end .badge-live::before { animation: none; }
   .btn-secondary:hover:not(:disabled), .oauth-btn:hover { background: var(--surface-2); border-color: var(--border); }
 }
 
-/* NOOR-O Mascot: Top Right speech bubble positioning */
+/* NOOR-O Companion: 2x Size, positioned strictly to the TOP RIGHT of the avatar */
 .mascot-container {
   position: fixed;
   bottom: 5.2rem;
@@ -607,7 +607,7 @@ html.low-end .badge-live::before { animation: none; }
 .mascot-avatar svg { width: 4.4rem; height: 4.4rem; fill: currentColor; }
 .mascot-bubble {
   position: absolute;
-  bottom: calc(100% + 12px);
+  bottom: calc(100% + 14px);
   left: 0;
   transform-origin: bottom left;
   max-width: min(20rem, calc(100vw - 3rem));
@@ -634,7 +634,7 @@ html.low-end .badge-live::before { animation: none; }
   transition: opacity 0.22s var(--ease), transform 0.22s var(--ease), visibility 0s;
 }
 
-/* Floating Chat & Send Button Alignment */
+/* Floating Chat Panel & Centered Send Button */
 .floating-chat-panel {
   position: fixed;
   bottom: 4.8rem;
@@ -724,7 +724,7 @@ html.low-end .badge-live::before { animation: none; }
 }
 .chat-send-btn {
   width: 2.1rem; height: 2.1rem; border-radius: 50%; border: none; background: var(--accent); color: var(--accent-text);
-  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; align-self: center;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; align-self: center; margin-bottom: 0;
   transition: transform 0.14s var(--ease), opacity 0.16s ease;
 }
 .chat-send-btn:active { transform: scale(0.9); }
