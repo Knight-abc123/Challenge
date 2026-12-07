@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Install Challenges App</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/favicon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="/css/style.css?v=25" />
+  <link rel="stylesheet" href="/css/style.css?v=27" />
   <style>
     .install-grid {
       display: grid;
@@ -95,7 +95,6 @@
     </section>
 
     <div class="install-grid">
-      <!-- Android Section -->
       <section class="panel-card install-card">
         <div>
           <div class="panel-title-row">
@@ -126,7 +125,6 @@
         </p>
       </section>
 
-      <!-- Apple iOS Section -->
       <section class="panel-card install-card">
         <div>
           <div class="panel-title-row">
@@ -178,11 +176,12 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.0.0</span>
-        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <span>v1.13</span>
+        <a class="footer-link" href="/privacy">Privacy Policy</a>
+        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="/install">Install App</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
-      <span class="footer-credit">Made by Knight (Eques)</span>
       <div class="footer-controls">
         <button id="scaleMinusBtn" class="ctrl-btn">-</button>
         <button id="scalePlusBtn" class="ctrl-btn">+</button>
@@ -190,7 +189,7 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=25"></script>
+  <script src="/js/common.js?v=27"></script>
   <script>
     initDisplayControls();
   </script>

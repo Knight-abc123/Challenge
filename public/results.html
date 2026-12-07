@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Results</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);})();</script>
-  <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=26" />
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-512.png" />
+  <link rel="stylesheet" href="/css/style.css?v=27" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -45,9 +46,10 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.12</span>
+        <span>v1.13</span>
         <a class="footer-link" href="/privacy">Privacy Policy</a>
         <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="/install">Install App</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
       <div class="footer-controls">
@@ -57,8 +59,8 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=26"></script>
-  <script src="/js/exporter.js?v=26"></script>
+  <script src="/js/common.js?v=27"></script>
+  <script src="/js/exporter.js?v=27"></script>
   <script>
     initDisplayControls();
 
@@ -81,6 +83,7 @@
         studentIdParam = currentUser.primaryStudentId;
       }
       const isTeacher = Boolean(currentUser && currentUser.role === 'teacher');
+      initNoorAiAssistant({ role: isTeacher ? 'teacher' : 'student', initialVisible: true });
 
       if (!isTeacher) {
         homeNavLink.href = '/student';

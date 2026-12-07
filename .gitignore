@@ -9,3 +9,5 @@ android-app/.gradle/
 android-app/app/build/
 android-app/build/
 server.pid
+.env.*
+*.save

@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Settings</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);})();</script>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=26" />
+  <link rel="stylesheet" href="/css/style.css?v=27" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -34,9 +34,10 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.12</span>
+        <span>v1.13</span>
         <a class="footer-link" href="/privacy">Privacy Policy</a>
         <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="/install">Install App</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
       <div class="footer-controls">
@@ -59,7 +60,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=26"></script>
+  <script src="/js/common.js?v=27"></script>
   <script>
     initDisplayControls();
     const params = new URLSearchParams(location.search);
@@ -169,19 +170,39 @@
       return '';
     }
 
-    function renderMascotToggleCard() {
-      const isMascotHidden = localStorage.getItem('hideMascot') === '1';
+    function renderNoorCards() {
+      const aiEnabled = localStorage.getItem('disableNoorAi') !== '1';
+      const liveCompanionOn = localStorage.getItem('hideMascot') !== '1';
       return `
         <section class="panel-card">
-          <div class="panel-title-row" style="margin-bottom:0;">
-            <div>
-              <h2 class="panel-title">NOOR-O Companion</h2>
-              <span style="font-size:0.78rem;color:var(--text-secondary);">Show NOOR-O study partner during MCQ challenges.</span>
+          <div class="panel-title-row">
+            <h2 class="panel-title">NOOR-O</h2>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:0.9rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;">
+              <div>
+                <strong style="font-size:0.9rem;display:block;">NOOR-O AI Assistant</strong>
+                <span style="font-size:0.78rem;color:var(--text-secondary);">
+                  ${isStudentMode ? 'Enable NOOR-O study buddy &amp; tech support on your home page.' : 'Enable NOOR-O AI chatbot for quiz generation &amp; tech support.'}
+                </span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="toggleNoorAi" ${aiEnabled ? 'checked' : ''} />
+                <span class="toggle-slider"></span>
+              </label>
             </div>
-            <label class="toggle-switch">
-              <input type="checkbox" id="toggleMascot" ${!isMascotHidden ? 'checked' : ''} />
-              <span class="toggle-slider"></span>
-            </label>
+            ${isStudentMode ? `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border);">
+                <div>
+                  <strong style="font-size:0.9rem;display:block;">NOOR-O Live Companion</strong>
+                  <span style="font-size:0.78rem;color:var(--text-secondary);">Show NOOR-O study partner during live MCQ challenges.</span>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="toggleMascot" ${liveCompanionOn ? 'checked' : ''} />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            ` : ''}
           </div>
         </section>
       `;
@@ -209,12 +230,13 @@
     function renderAccessibilityCard() {
       const contrast = getContrastPref();
       const scalePct = Math.round(getDisplayScale() * 100);
+      const noAnim = getDisableAnimations();
       return `
         <section class="panel-card">
           <div class="panel-title-row">
             <div>
               <h2 class="panel-title">Accessibility</h2>
-              <span style="font-size:0.78rem;color:var(--text-secondary);">Adjust contrast themes and text/display scaling.</span>
+              <span style="font-size:0.78rem;color:var(--text-secondary);">Adjust contrast themes, display scaling, and motion.</span>
             </div>
           </div>
           <label class="field-label">Contrast Theme</label>
@@ -233,6 +255,16 @@
               <span id="accScaleValue" class="badge" style="min-width:3.4rem;justify-content:center;font-weight:800;font-variant-numeric:tabular-nums;">${scalePct}%</span>
               <button id="accScalePlusBtn" type="button" class="ctrl-btn" aria-label="Increase display size">+</button>
             </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding-top:0.85rem;margin-top:0.85rem;border-top:1px solid var(--border);">
+            <div>
+              <strong style="font-size:0.9rem;display:block;">Disable Animations</strong>
+              <span style="font-size:0.78rem;color:var(--text-secondary);">Turn off all UI animations and transitions for comfort or performance</span>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggleDisableAnimations" ${noAnim ? 'checked' : ''} />
+              <span class="toggle-slider"></span>
+            </label>
           </div>
         </section>
       `;
@@ -297,7 +329,7 @@
           </div>
           ${!canEditName ? '<p style="margin:0.5rem 0 0;font-size:0.76rem;color:var(--text-muted);">Verify your email to customize your display name anytime.</p>' : ''}
         </section>
-        ${isStudentMode ? renderMascotToggleCard() : ''}
+        ${renderNoorCards()}
         ${renderThemeCard()}
         ${renderAccessibilityCard()}
         ${renderNotificationsToggleCard()}
@@ -408,13 +440,24 @@
         });
       }
 
+      const tNoorAi = document.getElementById('toggleNoorAi');
+      if (tNoorAi) {
+        tNoorAi.addEventListener('change', () => {
+          const disable = !tNoorAi.checked;
+          localStorage.setItem('disableNoorAi', disable ? '1' : '0');
+          syncPreferencesToServer({ disableNoorAi: disable });
+          if (window.__noorAi) window.__noorAi.refreshVisibility();
+          showToast(tNoorAi.checked ? 'NOOR-O AI Assistant enabled!' : 'NOOR-O AI Assistant disabled');
+        });
+      }
+
       const tMascot = document.getElementById('toggleMascot');
       if (tMascot) {
         tMascot.addEventListener('change', () => {
           const hide = !tMascot.checked;
           localStorage.setItem('hideMascot', hide ? '1' : '0');
           syncPreferencesToServer({ hideMascot: hide });
-          showToast(tMascot.checked ? 'NOOR-O Companion enabled!' : 'NOOR-O Companion hidden');
+          showToast(tMascot.checked ? 'NOOR-O Live Companion enabled!' : 'NOOR-O Live Companion hidden');
         });
       }
 
@@ -443,6 +486,14 @@
       const accPlus = document.getElementById('accScalePlusBtn');
       if (accMinus) accMinus.addEventListener('click', () => window.adjustDisplayScale(-0.1));
       if (accPlus) accPlus.addEventListener('click', () => window.adjustDisplayScale(0.1));
+
+      const tDisableAnim = document.getElementById('toggleDisableAnimations');
+      if (tDisableAnim) {
+        tDisableAnim.addEventListener('change', () => {
+          setDisableAnimations(tDisableAnim.checked);
+          showToast(tDisableAnim.checked ? 'Animations disabled' : 'Animations enabled');
+        });
+      }
 
       const tInApp = document.getElementById('toggleInApp');
       const tWebPush = document.getElementById('toggleWebPush');

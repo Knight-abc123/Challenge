@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Challenges &mdash; Student</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);})();</script>
-  <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=26" />
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-512.png" />
+  <link rel="stylesheet" href="/css/style.css?v=27" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -133,9 +134,10 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.12</span>
+        <span>v1.13</span>
         <a class="footer-link" href="/privacy">Privacy Policy</a>
         <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="/install">Install App</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
       <div class="footer-controls">
@@ -170,9 +172,10 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=26"></script>
+  <script src="/js/common.js?v=27"></script>
   <script>
     initDisplayControls();
+    initNoorAiAssistant({ role: 'student', initialVisible: true });
 
     let studentId = localStorage.getItem('studentId');
     if (!studentId) {
@@ -560,6 +563,7 @@
     }
 
     function renderSoloView() {
+      if (window.__noorAi) window.__noorAi.setVisible(false);
       studentExitBtn.style.display = 'inline-flex';
       homeView.style.display = 'none';
       gameView.style.display = 'block';
@@ -732,6 +736,10 @@
         to: p.points || 0,
         disconnected: Boolean(p.disconnected)
       })).filter(x => x.el && !x.disconnected);
+      if (isAnimationsDisabled()) {
+        for (const item of els) item.el.textContent = `${item.to} pts`;
+        return;
+      }
       const start = performance.now();
       const duration = 1100;
       function frame(now) {
@@ -759,6 +767,7 @@
       updateChatState();
 
       if (finishedState) {
+        if (window.__noorAi) window.__noorAi.setVisible(false);
         doubleOverlay.classList.remove('active');
         studentExitBtn.style.display = 'none';
         homeView.style.display = 'none';
@@ -816,6 +825,7 @@
 
       if (!studentState || !studentState.active || !studentState.joined) {
         if (window.__mascot) window.__mascot.setVisible(false);
+        if (window.__noorAi) window.__noorAi.setVisible(true);
         doubleOverlay.classList.remove('active');
         studentExitBtn.style.display = 'none';
         homeView.style.display = 'flex';
@@ -824,6 +834,7 @@
         return;
       }
 
+      if (window.__noorAi) window.__noorAi.setVisible(false);
       if (studentState.me && studentState.me.name) studentName = studentState.me.name;
 
       const isQuiz = studentState.challengeType === 'quiz';
@@ -1245,7 +1256,7 @@
             const pushOff = localStorage.getItem('webPushNotifsOff') === '1';
             if (!inAppOff) showToast(payload.message, Boolean(payload.isError));
             if (!pushOff && 'Notification' in window && Notification.permission === 'granted') {
-              try { new Notification('Challenges', { body: payload.message, icon: '/favicon.png' }); } catch {}
+              try { new Notification('Challenges', { body: payload.message, icon: '/icon-192.png' }); } catch {}
             }
           }
         } else if (type === 'preferences_updated' && window.__mascot) {

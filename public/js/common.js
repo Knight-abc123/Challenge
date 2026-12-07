@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.12';
+const APP_VERSION = 'v1.13';
 
 const systemDarkMQ = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -17,9 +17,18 @@ function getContrastPref() {
   return ['standard', 'high', 'soft'].includes(c) ? c : 'standard';
 }
 
+function getDisableAnimations() {
+  return localStorage.getItem('disableAnimations') === '1';
+}
+
+function isAnimationsDisabled() {
+  return getDisableAnimations() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', resolveEffectiveTheme());
   document.documentElement.setAttribute('data-contrast', getContrastPref());
+  document.documentElement.setAttribute('data-no-anim', getDisableAnimations() ? '1' : '0');
 }
 
 function syncPreferencesToServer(partial) {
@@ -43,7 +52,22 @@ function setContrastPref(pref) {
   const valid = ['standard', 'high', 'soft'].includes(pref) ? pref : 'standard';
   localStorage.setItem('contrastPref', valid);
   applyTheme();
+  updateFooterContrastLabel();
   syncPreferencesToServer({ contrastPref: valid });
+}
+
+function setDisableAnimations(disabled) {
+  const val = Boolean(disabled);
+  localStorage.setItem('disableAnimations', val ? '1' : '0');
+  applyTheme();
+  syncPreferencesToServer({ disableAnimations: val });
+}
+
+function updateFooterContrastLabel() {
+  const lbl = document.getElementById('footerContrastLabel');
+  if (!lbl) return;
+  const map = { standard: 'Standard', high: 'High', soft: 'Soft' };
+  lbl.textContent = map[getContrastPref()] || 'Standard';
 }
 
 applyTheme();
@@ -168,7 +192,14 @@ function applySyncedPreferences(prefs) {
     localStorage.setItem('contrastPref', prefs.contrastPref);
     themeChanged = true;
   }
-  if (themeChanged) applyTheme();
+  if (prefs.disableAnimations !== undefined) {
+    localStorage.setItem('disableAnimations', prefs.disableAnimations ? '1' : '0');
+    themeChanged = true;
+  }
+  if (themeChanged) {
+    applyTheme();
+    updateFooterContrastLabel();
+  }
   if (prefs.uiScale !== undefined) {
     const s = parseFloat(prefs.uiScale);
     if (!Number.isNaN(s) && s >= 0.7 && s <= 1.5) {
@@ -177,6 +208,10 @@ function applySyncedPreferences(prefs) {
     }
   }
   if (prefs.hideMascot !== undefined) localStorage.setItem('hideMascot', prefs.hideMascot ? '1' : '0');
+  if (prefs.disableNoorAi !== undefined) {
+    localStorage.setItem('disableNoorAi', prefs.disableNoorAi ? '1' : '0');
+    if (window.__noorAi) window.__noorAi.refreshVisibility();
+  }
   if (prefs.inAppNotifsOff !== undefined) localStorage.setItem('inAppNotifsOff', prefs.inAppNotifsOff ? '1' : '0');
   if (prefs.webPushNotifsOff !== undefined) localStorage.setItem('webPushNotifsOff', prefs.webPushNotifsOff ? '1' : '0');
   if (prefs.viewMode && ['grid', 'menu'].includes(prefs.viewMode)) {
@@ -391,6 +426,7 @@ function initDisplayControls(onViewChange) {
   const plusBtn = document.getElementById('scalePlusBtn');
   const gridBtn = document.getElementById('viewGridBtn');
   const menuBtn = document.getElementById('viewMenuBtn');
+  const contrastBtn = document.getElementById('footerContrastBtn');
 
   if (minusBtn) {
     minusBtn.addEventListener('click', e => {
@@ -402,6 +438,17 @@ function initDisplayControls(onViewChange) {
     plusBtn.addEventListener('click', e => {
       e.preventDefault();
       adjustDisplayScale(0.1);
+    });
+  }
+
+  if (contrastBtn) {
+    updateFooterContrastLabel();
+    contrastBtn.addEventListener('click', () => {
+      const order = ['standard', 'high', 'soft'];
+      const names = { standard: 'Standard', high: 'High Contrast', soft: 'Soft Contrast' };
+      const next = order[(order.indexOf(getContrastPref()) + 1) % order.length];
+      setContrastPref(next);
+      showToast(`Contrast: ${names[next]}`);
     });
   }
 
@@ -424,12 +471,14 @@ function initDisplayControls(onViewChange) {
     const existing = fl.querySelector('a[href="/install"]');
     if (isRunningAsApp()) {
       if (existing) existing.remove();
-    } else if (!existing && location.pathname !== '/install') {
+    } else if (!existing) {
       const inst = document.createElement('a');
       inst.className = 'footer-link';
       inst.href = '/install';
       inst.textContent = 'Install App';
-      fl.appendChild(inst);
+      const siteLink = fl.querySelector('a[href*="503305404.xyz"]');
+      if (siteLink) fl.insertBefore(inst, siteLink);
+      else fl.appendChild(inst);
     }
   }
 
@@ -452,14 +501,14 @@ function initDisplayControls(onViewChange) {
     b.onclick = () => {
       min = !min;
       localStorage.setItem('footerMinimized', min ? '1' : '0');
-      if (!inner || matchMedia('(prefers-reduced-motion: reduce)').matches) { setMin(min); return; }
+      if (!inner || isAnimationsDisabled()) { setMin(min); return; }
       inner.style.transition = 'transform 0.13s ease, opacity 0.13s ease';
       inner.style.opacity = '0';
       inner.style.transform = 'translate3d(0, 8px, 0) scale(0.97)';
       setTimeout(() => {
         setMin(min);
         void inner.offsetWidth;
-        inner.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+        inner.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease';
         inner.style.opacity = '1';
         inner.style.transform = 'translate3d(0, 0, 0) scale(1)';
       }, 130);
@@ -550,7 +599,20 @@ async function initNotifications(options = {}) {
   return { renderNotifications, fetchNotifications };
 }
 
-// 2x Scaled NOOR-O Companion with chatbox positioned at top right
+const NOOR_FACE_SVG = `
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <path d="M50 15 C28 15 20 32 20 54 C20 74 32 85 50 85 C68 85 80 74 80 54 C80 32 72 15 50 15 Z" fill="#ffffff" stroke="#09090b" stroke-width="5"/>
+    <circle cx="38" cy="48" r="5" fill="#09090b"/>
+    <circle cx="62" cy="48" r="5" fill="#09090b"/>
+    <circle cx="40" cy="46" r="1.5" fill="#ffffff"/>
+    <circle cx="64" cy="46" r="1.5" fill="#ffffff"/>
+    <path d="M46 58 Q50 63 54 58" stroke="#09090b" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <ellipse cx="32" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
+    <ellipse cx="68" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
+  </svg>
+`;
+
+// Live-Session Student NOOR-O Companion (UNTOUCHED)
 function initMascotCompanion() {
   if (document.getElementById('mascotWidget')) return;
 
@@ -558,18 +620,7 @@ function initMascotCompanion() {
   mascotEl.id = 'mascotWidget';
   mascotEl.className = 'mascot-container';
   mascotEl.innerHTML = `
-    <div class="mascot-avatar" id="mascotAvatar">
-      <svg viewBox="0 0 100 100">
-        <path d="M50 15 C28 15 20 32 20 54 C20 74 32 85 50 85 C68 85 80 74 80 54 C80 32 72 15 50 15 Z" fill="#ffffff" stroke="#09090b" stroke-width="5"/>
-        <circle cx="38" cy="48" r="5" fill="#09090b"/>
-        <circle cx="62" cy="48" r="5" fill="#09090b"/>
-        <circle cx="40" cy="46" r="1.5" fill="#ffffff"/>
-        <circle cx="64" cy="46" r="1.5" fill="#ffffff"/>
-        <path d="M46 58 Q50 63 54 58" stroke="#09090b" stroke-width="4" stroke-linecap="round" fill="none"/>
-        <ellipse cx="32" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
-        <ellipse cx="68" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
-      </svg>
-    </div>
+    <div class="mascot-avatar" id="mascotAvatar">${NOOR_FACE_SVG}</div>
     <div class="mascot-bubble" id="mascotBubble">
       <span id="mascotText"></span>
     </div>
@@ -612,6 +663,284 @@ function initMascotCompanion() {
 }
 
 document.addEventListener('DOMContentLoaded', () => initMascotCompanion());
+
+// NOOR-O AI Chatbot (Teachers & Student Home - bottom right above footer)
+function initNoorAiAssistant(options = {}) {
+  if (document.getElementById('noorAiFab')) return window.__noorAi;
+
+  const role = options.role === 'teacher' ? 'teacher' : 'student';
+  let visibleAllowed = options.initialVisible !== false;
+  const chatHistory = [];
+  let isSending = false;
+
+  const fab = document.createElement('button');
+  fab.id = 'noorAiFab';
+  fab.type = 'button';
+  fab.className = 'noor-ai-fab';
+  fab.setAttribute('aria-label', 'Open NOOR-O AI Assistant');
+  fab.title = 'NOOR-O AI';
+  fab.innerHTML = NOOR_FACE_SVG;
+  document.body.appendChild(fab);
+
+  const panel = document.createElement('div');
+  panel.id = 'noorAiPanel';
+  panel.className = 'noor-ai-panel';
+  panel.innerHTML = `
+    <div class="noor-ai-header">
+      <div class="noor-ai-title-wrap">
+        <span class="noor-ai-mini-face">${NOOR_FACE_SVG}</span>
+        <strong style="font-size:0.92rem;">NOOR-O</strong>
+        <span class="badge">${role === 'teacher' ? 'Teacher AI' : 'Study Buddy'}</span>
+      </div>
+      <div style="display:flex;gap:0.35rem;">
+        <button id="noorAiClearBtn" type="button" class="btn btn-secondary btn-sm" style="padding:0.25rem 0.55rem;font-size:0.72rem;">Clear</button>
+        <button id="noorAiCloseBtn" type="button" class="btn btn-secondary btn-sm" style="padding:0.25rem 0.55rem;font-size:0.72rem;">Close</button>
+      </div>
+    </div>
+    <div class="noor-ai-disclaimers">
+      <div>&bull; Messages sent to NOOR-O go through Google services.</div>
+      <div>&bull; NOOR-O is an AI and can be inaccurate and make mistakes.</div>
+    </div>
+    <div id="noorAiMessages" class="noor-ai-messages"></div>
+    <div class="chat-input-bar">
+      <textarea id="noorAiInput" rows="1" maxlength="1800" class="chat-textarea" placeholder="${role === 'teacher' ? 'Ask for tech help or generate a quiz...' : 'Ask a study question or tech help...'}"></textarea>
+      <button id="noorAiSendBtn" type="button" class="chat-send-btn" aria-label="Send to NOOR-O">
+        <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+    </div>
+  `;
+  document.body.appendChild(panel);
+
+  const msgsEl = document.getElementById('noorAiMessages');
+  const inputEl = document.getElementById('noorAiInput');
+  const sendBtn = document.getElementById('noorAiSendBtn');
+  const closeBtn = document.getElementById('noorAiCloseBtn');
+  const clearBtn = document.getElementById('noorAiClearBtn');
+
+  function formatAiText(raw, stripJsonCard) {
+    let text = String(raw || '');
+    if (stripJsonCard) {
+      text = text.replace(/```json[\s\S]*?```/gi, '').trim();
+      if (!text) text = 'Here is your generated challenge! You can upload it directly to your Challenges page or download the .json file below.';
+    }
+    let html = escapeHtml(text);
+    html = html.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/`([^`\n]+)`/g, '<code style="background:var(--surface-2);padding:0.08rem 0.3rem;border-radius:4px;font-size:0.8em;">$1</code>');
+    html = html.replace(/\n/g, '<br>');
+    return html;
+  }
+
+  function downloadGeneratedJson(ch) {
+    const safeName = String(ch.name || 'challenge').replace(/[^a-z0-9_-]+/gi, '_');
+    const payload = {
+      format: 'challenges-v2',
+      name: ch.name || 'AI Challenge',
+      challengeType: ch.challengeType || 'mcq',
+      quizDuration: ch.quizDuration,
+      questions: Array.isArray(ch.questions) ? ch.questions : []
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${safeName}.json`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 400);
+  }
+
+  function renderEmptyWelcome() {
+    const chips = role === 'teacher'
+      ? ['Generate a 5-question MCQ on Physics', 'Create a 3-question written Quiz', 'How do I host a live game?']
+      : ['Quiz me on Biology basics', 'Explain photosynthesis simply', 'How do I join a teacher?'];
+
+    msgsEl.innerHTML = `
+      <div class="noor-msg model">
+        <div class="noor-msg-bubble">
+          Hi! I'm <strong>NOOR-O</strong>. ${role === 'teacher'
+            ? 'Ask me to generate standalone questions or full MCQ/Quiz challenges in .json, or ask for technical help.'
+            : 'I can help you study any topic, practice questions, or solve technical issues.'}
+        </div>
+        <div class="noor-chips">
+          ${chips.map(c => `<button type="button" class="noor-chip">${escapeHtml(c)}</button>`).join('')}
+        </div>
+      </div>
+    `;
+    msgsEl.querySelectorAll('.noor-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        inputEl.value = btn.textContent;
+        sendMessage();
+      });
+    });
+  }
+
+  function renderMessages() {
+    if (chatHistory.length === 0 && !isSending) {
+      renderEmptyWelcome();
+      return;
+    }
+    msgsEl.innerHTML = '';
+    chatHistory.forEach(item => {
+      const wrap = document.createElement('div');
+      wrap.className = `noor-msg ${item.role}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = 'noor-msg-bubble';
+      bubble.innerHTML = item.role === 'user'
+        ? escapeHtml(item.text).replace(/\n/g, '<br>')
+        : formatAiText(item.text, Boolean(item.generatedChallenge));
+      wrap.appendChild(bubble);
+
+      if (role === 'teacher' && item.generatedChallenge) {
+        const ch = item.generatedChallenge;
+        const card = document.createElement('div');
+        card.className = 'noor-challenge-card';
+        const qLen = Array.isArray(ch.questions) ? ch.questions.length : 0;
+        card.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;">
+            <strong style="font-size:0.84rem;">${escapeHtml(ch.name)}</strong>
+            <span class="badge ${ch.challengeType === 'quiz' ? 'badge-quiz' : ''}">${ch.challengeType === 'quiz' ? 'Quiz' : 'MCQ'} &bull; ${qLen} Q${qLen === 1 ? '' : 's'}</span>
+          </div>
+          <div class="noor-challenge-actions">
+            <button type="button" class="btn btn-primary btn-sm noor-upload-btn" ${item.uploaded ? 'disabled' : ''}>${item.uploaded ? 'Uploaded &#10003;' : 'Upload to Challenges'}</button>
+            <button type="button" class="btn btn-secondary btn-sm noor-dl-btn">Download .json</button>
+          </div>
+        `;
+        const upBtn = card.querySelector('.noor-upload-btn');
+        upBtn.addEventListener('click', async () => {
+          upBtn.disabled = true;
+          upBtn.textContent = 'Uploading...';
+          try {
+            const res = await fetch('/api/challenges', {
+              method: 'POST',
+              headers: authHeaders({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify({
+                name: ch.name,
+                challengeType: ch.challengeType,
+                quizDuration: ch.quizDuration,
+                questions: ch.questions
+              })
+            });
+            const d = await res.json();
+            if (!res.ok) {
+              showToast(d.error || 'Could not upload challenge.', true);
+              upBtn.disabled = false;
+              upBtn.textContent = 'Upload to Challenges';
+              return;
+            }
+            item.uploaded = true;
+            upBtn.innerHTML = 'Uploaded &#10003;';
+            showToast(`"${ch.name}" uploaded to Challenges!`);
+            window.dispatchEvent(new CustomEvent('noorChallengeUploaded', { detail: d }));
+          } catch {
+            showToast('Network error uploading challenge.', true);
+            upBtn.disabled = false;
+            upBtn.textContent = 'Upload to Challenges';
+          }
+        });
+        card.querySelector('.noor-dl-btn').addEventListener('click', () => downloadGeneratedJson(ch));
+        wrap.appendChild(card);
+      }
+      msgsEl.appendChild(wrap);
+    });
+
+    if (isSending) {
+      const thinking = document.createElement('div');
+      thinking.className = 'noor-msg model';
+      thinking.innerHTML = '<div class="noor-msg-bubble" style="color:var(--text-muted);">NOOR-O is thinking...</div>';
+      msgsEl.appendChild(thinking);
+    }
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+
+  async function sendMessage() {
+    const txt = inputEl.value.trim();
+    if (!txt || isSending) return;
+    const historySnapshot = chatHistory.slice(-10).map(m => ({ role: m.role, text: m.text }));
+    chatHistory.push({ role: 'user', text: txt });
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+    isSending = true;
+    sendBtn.disabled = true;
+    renderMessages();
+
+    try {
+      const res = await fetch('/api/noor/chat', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ message: txt, history: historySnapshot })
+      });
+      const d = await res.json();
+      chatHistory.push({
+        role: 'model',
+        text: d.reply || 'Sorry, I could not respond right now. Please email challenge.support.xyz@gmail.com for assistance.',
+        generatedChallenge: d.generatedChallenge || null,
+        uploaded: false
+      });
+    } catch {
+      chatHistory.push({
+        role: 'model',
+        text: 'Connection error reaching NOOR-O. If this continues, please email challenge.support.xyz@gmail.com.',
+        generatedChallenge: null
+      });
+    } finally {
+      isSending = false;
+      sendBtn.disabled = false;
+      renderMessages();
+    }
+  }
+
+  function refreshVisibility() {
+    const disabledInSettings = localStorage.getItem('disableNoorAi') === '1';
+    const shouldShow = visibleAllowed && !disabledInSettings;
+    fab.classList.toggle('visible', shouldShow);
+    if (!shouldShow) panel.classList.remove('open');
+  }
+
+  function setVisible(show) {
+    visibleAllowed = Boolean(show);
+    refreshVisibility();
+  }
+
+  fab.addEventListener('click', e => {
+    e.stopPropagation();
+    const opening = !panel.classList.contains('open');
+    panel.classList.toggle('open', opening);
+    if (opening) {
+      inputEl.focus();
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+    }
+  });
+  closeBtn.addEventListener('click', () => panel.classList.remove('open'));
+  clearBtn.addEventListener('click', () => {
+    chatHistory.length = 0;
+    renderMessages();
+  });
+
+  inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(110, inputEl.scrollHeight) + 'px';
+  });
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+  sendBtn.addEventListener('click', sendMessage);
+
+  document.addEventListener('click', e => {
+    if (panel.classList.contains('open') && !panel.contains(e.target) && !fab.contains(e.target)) {
+      panel.classList.remove('open');
+    }
+  });
+
+  renderMessages();
+  refreshVisibility();
+
+  window.__noorAi = { setVisible, refreshVisibility };
+  return window.__noorAi;
+}
 
 function createSocketClient(handlers = {}) {
   let ws = null;

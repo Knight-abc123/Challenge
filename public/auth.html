@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Challenges</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=25" />
+  <link rel="stylesheet" href="/css/style.css?v=27" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -130,19 +130,25 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.0.0</span>
-        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <span>v1.13</span>
+        <a class="footer-link" href="/privacy">Privacy Policy</a>
+        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="/install">Install App</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
-      <span class="footer-credit">Made by Knight (Eques)</span>
       <div class="footer-controls">
+        <button id="footerContrastBtn" type="button" class="footer-link footer-contrast-btn" title="Switch contrast theme" aria-label="Switch contrast theme">
+          <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" fill="none" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></svg>
+          <span id="footerContrastLabel">Standard</span>
+        </button>
+        <span class="footer-divider footer-contrast-sep" aria-hidden="true"></span>
         <button id="scaleMinusBtn" class="ctrl-btn">-</button>
         <button id="scalePlusBtn" class="ctrl-btn">+</button>
       </div>
     </div>
   </footer>
 
-  <script src="/js/common.js?v=25"></script>
+  <script src="/js/common.js?v=27"></script>
   <script>
     initDisplayControls();
 
@@ -209,7 +215,6 @@
     let role = urlRole === 'student' ? 'student' : 'teacher';
     let mode = 'signup';
     let pendingEmail = '';
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function getOrCreateStudentId() {
       let sid = localStorage.getItem('studentId');
@@ -238,7 +243,7 @@
     });
 
     function animateSwap(outEl, inEl, onMid) {
-      if (reducedMotion || (!outEl && !inEl)) {
+      if (isAnimationsDisabled() || (!outEl && !inEl)) {
         if (onMid) onMid();
         return;
       }
@@ -254,7 +259,7 @@
         setTimeout(() => {
           outEl.classList.remove('is-leaving');
           doEnter();
-        }, 145);
+        }, 140);
       } else {
         doEnter();
       }
@@ -473,7 +478,7 @@
         const endpoint = mode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
         const body = mode === 'signup'
           ? { name: authName.value.trim(), email: authEmail.value.trim(), password: authPassword.value, role, studentId }
-          : { email: authEmail.value.trim(), password: authPassword.value, role };
+          : { email: authEmail.value.trim(), password: authPassword.value, role, studentId };
         const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const data = await res.json();
         if (data.needsVerification) {
@@ -498,7 +503,9 @@
         if (role === 'student') {
           localStorage.setItem('studentAuthMode', 'account');
           if (data.user && data.user.name) localStorage.setItem('studentName', data.user.name);
+          if (data.user && data.user.primaryStudentId) localStorage.setItem('studentId', data.user.primaryStudentId);
         }
+        if (data.user && data.user.preferences) applySyncedPreferences(data.user.preferences);
         window.location.replace(role === 'student' ? '/student' : '/challenges');
       } catch {
         authErrorBox.textContent = 'Network error';

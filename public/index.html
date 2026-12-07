@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Challenges &mdash; Choose Your Role</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=25" />
+  <link rel="stylesheet" href="/css/style.css?v=27" />
   <link rel="manifest" href="/manifest.json" />
 </head>
 <body>
@@ -26,16 +26,16 @@
 
   <main class="main-container" style="justify-content:center;">
     <section class="auth-card" style="text-align:center;">
-      <h2 style="margin:0 0 8px;">Welcome to Challenges</h2>
-      <p style="margin:0 0 20px;font-size:0.9rem;color:var(--text-secondary);">Choose whether you are a Teacher or a Student to continue.</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr));gap:12px;">
-        <button type="button" class="btn btn-primary" style="flex-direction:column;padding:22px 14px;border-radius:var(--radius-md);" onclick="chooseRole('teacher')">
-          <span style="font-size:1.05rem;font-weight:800;">Teacher</span>
-          <span style="font-size:0.76rem;opacity:0.8;font-weight:500;">Create &amp; host quizzes</span>
+      <h2 style="margin:0 0 0.5rem;">Welcome to Challenges</h2>
+      <p style="margin:0 0 1.4rem;font-size:0.9rem;color:var(--text-secondary);">Choose whether you are a Teacher or a Student to continue.</p>
+      <div class="role-choices-grid">
+        <button type="button" class="role-choice-btn" onclick="chooseRole('teacher')">
+          <span class="role-choice-title">Teacher</span>
+          <span class="role-choice-sub">Create &amp; host quizzes</span>
         </button>
-        <button type="button" class="btn btn-secondary" style="flex-direction:column;padding:22px 14px;border-radius:var(--radius-md);" onclick="chooseRole('student')">
-          <span style="font-size:1.05rem;font-weight:800;">Student</span>
-          <span style="font-size:0.76rem;opacity:0.8;font-weight:500;">Join games &amp; track points</span>
+        <button type="button" class="role-choice-btn" onclick="chooseRole('student')">
+          <span class="role-choice-title">Student</span>
+          <span class="role-choice-sub">Join games &amp; track points</span>
         </button>
       </div>
     </section>
@@ -44,19 +44,25 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.0.0</span>
-        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <span>v1.13</span>
+        <a class="footer-link" href="/privacy">Privacy Policy</a>
+        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="/install">Install App</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
-      <span class="footer-credit">Made by Knight (Eques)</span>
       <div class="footer-controls">
+        <button id="footerContrastBtn" type="button" class="footer-link footer-contrast-btn" title="Switch contrast theme" aria-label="Switch contrast theme">
+          <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" fill="none" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></svg>
+          <span id="footerContrastLabel">Standard</span>
+        </button>
+        <span class="footer-divider footer-contrast-sep" aria-hidden="true"></span>
         <button id="scaleMinusBtn" class="ctrl-btn">-</button>
         <button id="scalePlusBtn" class="ctrl-btn">+</button>
       </div>
     </div>
   </footer>
 
-  <script src="/js/common.js?v=25"></script>
+  <script src="/js/common.js?v=27"></script>
   <script>
     initDisplayControls();
 
