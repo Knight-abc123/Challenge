@@ -86,7 +86,7 @@ function showToast(msg, isError = false) {
   el.classList.toggle('is-error', Boolean(isError));
   el.classList.add('show');
   clearTimeout(el._timer);
-  el._timer = setTimeout(() => el.classList.remove('show'), isError ? 3400 : 2200);
+  el._timer = setTimeout(() => el.classList.remove('show'), isError ? 3600 : 2200);
 }
 
 const EYE_OPEN_SVG = `<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
@@ -469,32 +469,28 @@ async function initNotifications(options = {}) {
   return { renderNotifications, fetchNotifications };
 }
 
-// Cute Minimalist Black and White Mascot Companion
+// Cute Minimalist Black and White Mascot Companion (ONLY visible during MCQ challenges)
 function initMascotCompanion() {
-  if (localStorage.getItem('hideMascot') === '1') return;
   if (document.getElementById('mascotWidget')) return;
 
   const mascotEl = document.createElement('div');
   mascotEl.id = 'mascotWidget';
   mascotEl.className = 'mascot-container';
   mascotEl.innerHTML = `
-    <div class="mascot-avatar" id="mascotAvatar" title="Tap to hear from your companion">
+    <div class="mascot-avatar" id="mascotAvatar">
       <svg viewBox="0 0 100 100">
         <path d="M50 15 C28 15 20 32 20 54 C20 74 32 85 50 85 C68 85 80 74 80 54 C80 32 72 15 50 15 Z" fill="#ffffff" stroke="#09090b" stroke-width="5"/>
-        <!-- Cute minimalist eyes -->
         <circle cx="38" cy="48" r="5" fill="#09090b"/>
         <circle cx="62" cy="48" r="5" fill="#09090b"/>
         <circle cx="40" cy="46" r="1.5" fill="#ffffff"/>
         <circle cx="64" cy="46" r="1.5" fill="#ffffff"/>
-        <!-- Soft smile -->
         <path d="M46 58 Q50 63 54 58" stroke="#09090b" stroke-width="4" stroke-linecap="round" fill="none"/>
-        <!-- Blush spots -->
         <ellipse cx="32" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
         <ellipse cx="68" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
       </svg>
     </div>
     <div class="mascot-bubble" id="mascotBubble">
-      <span id="mascotText">Keep it up! You got this!</span>
+      <span id="mascotText"></span>
       <button class="mascot-close-btn" id="mascotCloseBtn" title="Dismiss">&times;</button>
     </div>
   `;
@@ -502,39 +498,41 @@ function initMascotCompanion() {
 
   const bubble = document.getElementById('mascotBubble');
   const textEl = document.getElementById('mascotText');
-  const avatar = document.getElementById('mascotAvatar');
   const closeBtn = document.getElementById('mascotCloseBtn');
-
-  const quotes = [
-    "Keep it up! You got this!",
-    "Stay focused and study harder!",
-    "Practice makes mastery!",
-    "One question at a time!",
-    "Mistakes make you sharper!",
-    "Believe in your mind!",
-    "You're doing fantastic!"
-  ];
-
   let bubbleTimer = null;
-  function say(msg, duration = 4000) {
-    if (localStorage.getItem('hideMascot') === '1') return;
-    textEl.textContent = msg;
-    bubble.classList.add('show');
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => { bubble.classList.remove('show'); }, duration);
-  }
-
-  avatar.addEventListener('click', () => {
-    const q = quotes[Math.floor(Math.random() * quotes.length)];
-    say(q);
-  });
 
   closeBtn.addEventListener('click', e => {
     e.stopPropagation();
     bubble.classList.remove('show');
   });
 
-  window.__mascot = { say };
+  function setVisible(show) {
+    const isHiddenPref = localStorage.getItem('hideMascot') === '1';
+    if (!show || isHiddenPref) {
+      mascotEl.classList.remove('visible');
+      bubble.classList.remove('show');
+    } else {
+      mascotEl.classList.add('visible');
+      mascotEl.classList.remove('hidden');
+    }
+  }
+
+  function say(msg, duration = 4200) {
+    if (localStorage.getItem('hideMascot') === '1') return;
+    mascotEl.classList.add('visible');
+    mascotEl.classList.remove('hidden');
+    textEl.textContent = msg;
+    bubble.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => { bubble.classList.remove('show'); }, duration);
+  }
+
+  function hideBubble() {
+    clearTimeout(bubbleTimer);
+    bubble.classList.remove('show');
+  }
+
+  window.__mascot = { setVisible, say, hideBubble };
 }
 
 document.addEventListener('DOMContentLoaded', () => initMascotCompanion());

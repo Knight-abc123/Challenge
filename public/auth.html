@@ -6,7 +6,7 @@
   <title>Challenges</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=16" />
+  <link rel="stylesheet" href="/css/style.css?v=20" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -40,7 +40,7 @@
       </div>
     </section>
 
-    <!-- Step 2: Unified Sign Up / Log In View -->
+    <!-- Step 2: Sign Up / Log In View -->
     <div id="authFormView" class="auth-panel-anim" style="display:none;flex-direction:column;gap:1.15rem;width:100%;">
       <section class="auth-card" style="margin:0 auto;">
         <div id="authTabsBar" class="auth-tabs">
@@ -48,7 +48,7 @@
           <button id="tabLogin" type="button" class="auth-tab">Log In</button>
         </div>
         <h2 id="authHeading" style="margin:0 0 0.35rem;">Create Account</h2>
-        <p id="authSub" style="margin:0 0 0.9rem;font-size:0.86rem;color:var(--text-secondary);">Verify your email during sign up before entering.</p>
+        <p id="authSub" style="margin:0 0 1.15rem;font-size:0.86rem;color:var(--text-secondary);">Verify your email during sign up before entering.</p>
         <div id="authErrorBox" class="error-msg-box" style="display:none;"></div>
 
         <div id="authFormBody" class="auth-panel-anim">
@@ -58,11 +58,11 @@
               <input id="authName" type="text" class="input-box" placeholder="Your full name" />
             </div>
           </div>
-          <div style="margin-bottom:0.75rem;">
+          <div class="auth-field">
             <label class="field-label" for="authEmail">Email</label>
             <input id="authEmail" type="email" class="input-box" placeholder="you@example.com" />
           </div>
-          <div style="margin-bottom:0.5rem;">
+          <div class="auth-field" style="margin-bottom:0.5rem;">
             <label class="field-label" for="authPassword">Password</label>
             <input id="authPassword" type="password" class="input-box" placeholder="Minimum 6 characters" />
           </div>
@@ -71,7 +71,7 @@
               <button id="openForgotBtn" type="button" style="border:none;background:transparent;color:var(--text-secondary);font-size:0.8rem;font-weight:700;cursor:pointer;padding:2px 0;">Forgot password?</button>
             </div>
           </div>
-          <button id="authSubmitBtn" type="button" class="btn btn-primary" style="width:100%;">Sign Up</button>
+          <button id="authSubmitBtn" type="button" class="btn btn-primary btn-lg" style="width:100%;margin-top:0.25rem;">Sign Up</button>
           <div class="divider-or">or continue with</div>
           <div id="oauthStack" class="oauth-stack">
             <a id="oauthGoogleBtn" href="#" class="oauth-btn"><span id="oauthGoogleIcon" class="oauth-icon"></span><span id="oauthGoogleLabel">Sign up with Google</span></a>
@@ -92,17 +92,17 @@
         <div id="forgotBox" class="auth-panel-anim" style="display:none;">
           <div id="forgotErrorBox" class="error-msg-box" style="display:none;"></div>
           <div id="forgotInfoBox" style="display:none;padding:0.65rem 0.75rem;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface-2);font-size:0.84rem;font-weight:600;margin-bottom:0.75rem;text-align:center;"></div>
-          <div id="forgotEmailWrap" style="margin-bottom:0.75rem;">
+          <div id="forgotEmailWrap" class="auth-field">
             <label class="field-label" for="forgotEmail">Account Email</label>
             <input id="forgotEmail" type="email" class="input-box" placeholder="you@example.com" />
           </div>
           <button id="sendResetCodeBtn" type="button" class="btn btn-secondary" style="width:100%;margin-bottom:0.75rem;">Send Reset Code</button>
           <div id="forgotResetFields" style="display:none;border-top:1px solid var(--border);padding-top:0.9rem;margin-top:0.25rem;">
-            <div id="forgotCodeWrap" style="margin-bottom:0.75rem;">
+            <div id="forgotCodeWrap" class="auth-field">
               <label class="field-label" for="forgotCode">6-Digit Reset Code</label>
               <input id="forgotCode" type="text" inputmode="numeric" maxlength="6" class="input-box" placeholder="Enter 6-digit code" style="text-align:center;font-weight:700;letter-spacing:0.16em;" />
             </div>
-            <div style="margin-bottom:0.9rem;">
+            <div class="auth-field">
               <label class="field-label" for="forgotNewPassword">New Password</label>
               <input id="forgotNewPassword" type="password" class="input-box" placeholder="Minimum 6 characters" />
             </div>
@@ -118,11 +118,11 @@
           No email required. Temporary accounts do not have access to teachers and can only join public games with a 6-digit code.
         </p>
         <div id="guestErrorBox" class="error-msg-box" style="display:none;"></div>
-        <div style="margin-bottom:0.9rem;">
+        <div class="auth-field">
           <label class="field-label" for="guestUsernameInput">Full Name</label>
           <input id="guestUsernameInput" type="text" maxlength="48" class="input-box" placeholder="Enter full name" />
         </div>
-        <button id="guestUsernameBtn" type="button" class="btn btn-secondary" style="width:100%;">Sign up with a temporary account</button>
+        <button id="guestUsernameBtn" type="button" class="btn btn-secondary" style="width:100%;">Continue as Temporary Account</button>
       </section>
     </div>
   </main>
@@ -142,7 +142,7 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=16"></script>
+  <script src="/js/common.js?v=20"></script>
   <script>
     initDisplayControls();
 

@@ -6,7 +6,7 @@
   <title>Leaderboard</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=18" />
+  <link rel="stylesheet" href="/css/style.css?v=20" />
   <link rel="manifest" href="/manifest.json" />
 </head>
 <body>
@@ -39,7 +39,7 @@
 
   <main class="main-container">
     <div class="sub-toolbar" style="margin-bottom:1rem;">
-      <nav id="lbTypeSelector" class="nav-pills nav-pills-full">
+      <nav id="lbTypeSelector" class="nav-pills nav-pills-full cols-2">
         <button type="button" class="nav-pill active" data-type="mcq">MCQ Leaderboard (Points)</button>
         <button type="button" class="nav-pill" data-type="quiz">Quizzes Leaderboard (Marks)</button>
       </nav>
@@ -65,7 +65,7 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=18"></script>
+  <script src="/js/common.js?v=20"></script>
   <script>
     initDisplayControls();
     const params = new URLSearchParams(location.search);
@@ -85,6 +85,9 @@
     }
 
     const lbTypeSelector = document.getElementById('lbTypeSelector');
+    setTimeout(() => moveGlideIndicator(lbTypeSelector), 30);
+    window.addEventListener('resize', () => moveGlideIndicator(lbTypeSelector));
+
     lbTypeSelector.querySelectorAll('.nav-pill').forEach(btn => {
       btn.addEventListener('click', () => {
         currentLbType = btn.dataset.type;

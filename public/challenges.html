@@ -6,7 +6,7 @@
   <title>Challenges</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=18" />
+  <link rel="stylesheet" href="/css/style.css?v=20" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -156,18 +156,18 @@
     </div>
   </footer>
 
-  <!-- Modal: Choose Between MCQ Challenge and Full Quiz -->
+  <!-- Modal: Choose Between MCQ Challenge, Full Quiz, or Import -->
   <div id="createChoiceModal" class="modal-backdrop">
     <div class="modal-card" style="max-width:min(28rem,94vw);text-align:center;">
       <h2 class="modal-title">Create Challenge</h2>
       <p class="modal-sub">Select the type of challenge you want to build:</p>
       <div style="display:flex;flex-direction:column;gap:0.75rem;margin:1rem 0;">
         <a href="/editor?type=mcq" class="role-choice-btn" style="padding:1.15rem;text-decoration:none;">
-          <span class="role-choice-title">MCQ Challenge</span>
+          <span class="role-choice-title">Create MCQ Challenge</span>
           <span class="role-choice-sub">Single choice, multiple answers, and x2 double point questions</span>
         </a>
         <a href="/editor?type=quiz" class="role-choice-btn" style="padding:1.15rem;text-decoration:none;">
-          <span class="role-choice-title">Full Quiz</span>
+          <span class="role-choice-title">Create Full Quiz</span>
           <span class="role-choice-sub">Written questions with model answers &amp; automated mark evaluation</span>
         </a>
         <button id="openImportModalBtn" type="button" class="btn btn-secondary" style="margin-top:0.4rem;">
@@ -246,7 +246,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=18"></script>
+  <script src="/js/common.js?v=20"></script>
   <script>
     const pathPart = location.pathname.replace(/\/+$/, '').slice(1);
     const urlTab = new URLSearchParams(location.search).get('tab');
@@ -275,6 +275,7 @@
     const deletedWarningBanner = document.getElementById('deletedWarningBanner');
     const createChoiceModal = document.getElementById('createChoiceModal');
     const importUnifiedInput = document.getElementById('importUnifiedInput');
+    const openImportModalBtn = document.getElementById('openImportModalBtn');
     const renameChallengeModal = document.getElementById('renameChallengeModal');
     const renameChallengeInput = document.getElementById('renameChallengeInput');
     const renameSaveBtn = document.getElementById('renameSaveBtn');
@@ -405,14 +406,14 @@
       } else if (format === 'txt') {
         let txt = `Challenge: ${ch.name}\nType: ${(ch.challengeType || 'mcq').toUpperCase()}\n\n`;
         (ch.questions || []).forEach((q, i) => {
-          txt += `Question ${i + 1}: ${q.text}\n`;
+          txt += `${i + 1}. ${q.text}\n`;
           if (ch.challengeType === 'quiz') {
             txt += `Marks: ${q.maxMarks || 1}\n`;
             txt += `Model Answer: ${q.modelAnswer || ''}\n\n`;
           } else {
-            txt += `A: ${q.choices.A || ''}\nB: ${q.choices.B || ''}\n`;
-            if (q.choices.C) txt += `C: ${q.choices.C}\n`;
-            if (q.choices.D) txt += `D: ${q.choices.D}\n`;
+            txt += `A) ${q.choices.A || ''}\nB) ${q.choices.B || ''}\n`;
+            if (q.choices.C) txt += `C) ${q.choices.C}\n`;
+            if (q.choices.D) txt += `D) ${q.choices.D}\n`;
             txt += `Correct: ${Array.isArray(q.correct) ? q.correct.join(', ') : q.correct}\n`;
             if (q.isDouble) txt += `(Double Points)\n`;
             txt += `\n`;
@@ -420,7 +421,7 @@
         });
         const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
         downloadFileBlob(blob, `${safeName}.txt`);
-        showToast('Exported as text');
+        showToast('Exported as .txt');
       }
     }
 
@@ -434,105 +435,52 @@
       setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 400);
     }
 
-    // Unified Importer: handles JSON, Plain Text, Word (.docx raw text), and PDF Text extraction
+    // Server-backed File Importer (.json, .txt, .docx, .doc, .pdf)
     document.getElementById('cancelCreateChoiceBtn').addEventListener('click', () => createChoiceModal.classList.remove('open'));
     createChoiceModal.addEventListener('click', e => { if (e.target === createChoiceModal) createChoiceModal.classList.remove('open'); });
-    document.getElementById('openImportModalBtn').addEventListener('click', () => {
+    openImportModalBtn.addEventListener('click', () => {
       importUnifiedInput.value = '';
       importUnifiedInput.click();
     });
 
+    function arrayBufferToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
     importUnifiedInput.addEventListener('change', async () => {
       const file = importUnifiedInput.files && importUnifiedInput.files[0];
       if (!file) return;
-      const fn = file.name.toLowerCase();
+      openImportModalBtn.disabled = true;
+      openImportModalBtn.textContent = 'Parsing file...';
       try {
-        if (fn.endsWith('.json')) {
-          const raw = await file.text();
-          const parsed = JSON.parse(raw);
-          const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed && parsed.questions) ? parsed.questions : null);
-          const type = (parsed && parsed.challengeType === 'quiz') ? 'quiz' : 'mcq';
-          if (!rawList || rawList.length < 1) throw new Error('No questions found.');
-          sessionStorage.setItem('importedChallengeDraft', JSON.stringify({
-            name: (parsed && parsed.name) || file.name.replace(/\.json$/i, ''),
-            challengeType: type,
-            questions: rawList
-          }));
-          createChoiceModal.classList.remove('open');
-          window.location.href = `/editor?imported=1&type=${type}`;
+        const buf = await file.arrayBuffer();
+        const dataBase64 = arrayBufferToBase64(buf);
+        const res = await fetch('/api/challenges/parse-import', {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ filename: file.name, dataBase64 })
+        });
+        const d = await res.json();
+        if (!res.ok) {
+          showToast(d.error || 'Could not parse file.', true);
           return;
         }
-
-        // Text, Word (.docx/.doc), PDF text extraction
-        let textContent = '';
-        if (fn.endsWith('.txt')) {
-          textContent = await file.text();
-        } else {
-          // Robust text stream scanner for docx and text-based PDFs without heavy dependencies
-          const buf = await file.arrayBuffer();
-          const decoder = new TextDecoder('utf-8', { fatal: false });
-          textContent = decoder.decode(buf);
-        }
-
-        const parsedResult = parseRawQuizText(textContent, file.name);
-        if (!parsedResult.questions.length) {
-          showToast('Could not recognize questions in this file. Check format.', true);
-          return;
-        }
-        sessionStorage.setItem('importedChallengeDraft', JSON.stringify(parsedResult));
+        sessionStorage.setItem('importedChallengeDraft', JSON.stringify(d));
         createChoiceModal.classList.remove('open');
-        window.location.href = `/editor?imported=1&type=${parsedResult.challengeType}`;
+        window.location.href = `/editor?imported=1&type=${encodeURIComponent(d.challengeType || 'mcq')}`;
       } catch (err) {
-        showToast(err.message || 'Could not parse file.', true);
+        showToast('Failed to read or upload file.', true);
+      } finally {
+        openImportModalBtn.disabled = false;
+        openImportModalBtn.textContent = 'Import Challenge (.json, .txt, Word, PDF)';
       }
     });
-
-    function parseRawQuizText(raw, filename) {
-      const clean = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-      const lines = clean.split('\n').map(l => l.trim()).filter(Boolean);
-      const isQuiz = /model answer|marks?:/i.test(clean);
-      const questions = [];
-      let cur = null;
-
-      lines.forEach(line => {
-        const qMatch = line.match(/^(?:question\s*\d*[:.)-]?|\d+[:.)-])\s*(.+)/i);
-        if (qMatch) {
-          if (cur) questions.push(cur);
-          cur = isQuiz
-            ? { id: 'q_' + Math.random().toString(36).slice(2, 8), text: qMatch[1], modelAnswer: '', maxMarks: 1 }
-            : { id: 'q_' + Math.random().toString(36).slice(2, 8), text: qMatch[1], choices: { A: '', B: '', C: '', D: '' }, correct: ['A'], maxPoints: 1000, duration: 20 };
-          return;
-        }
-        if (!cur) return;
-        if (isQuiz) {
-          const mAnsMatch = line.match(/^(?:model answer|answer|ans)[:.-]?\s*(.+)/i);
-          if (mAnsMatch) cur.modelAnswer = mAnsMatch[1];
-          const marksMatch = line.match(/^(?:marks?|pts?)[:.-]?\s*(\d+)/i);
-          if (marksMatch) cur.maxMarks = Math.max(1, parseInt(marksMatch[1], 10));
-        } else {
-          const cMatch = line.match(/^([A-D])[:.)-]\s*(.+)/i);
-          if (cMatch) {
-            cur.choices[cMatch[1].toUpperCase()] = cMatch[2];
-            return;
-          }
-          const corrMatch = line.match(/^(?:correct|answer)[:.-]?\s*([A-D,\s]+)/i);
-          if (corrMatch) {
-            const picks = corrMatch[1].toUpperCase().match(/[A-D]/g);
-            if (picks) {
-              cur.correct = picks;
-              cur.isMultiple = picks.length > 1;
-            }
-          }
-        }
-      });
-      if (cur) questions.push(cur);
-
-      return {
-        name: filename.replace(/\.[a-z0-9]+$/i, ''),
-        challengeType: isQuiz ? 'quiz' : 'mcq',
-        questions: questions.filter(q => q.text)
-      };
-    }
 
     sortSelect.value = sortMode;
     initCustomSelect(sortSelect);
@@ -607,6 +555,8 @@
       }
       renderRoster();
       syncModalGroupUI();
+      moveGlideIndicator(rosterScoreTypePills);
+      if (activeTab === 'leaderboard') renderActiveTab(false);
     }
 
     function renderRoster() {
@@ -618,15 +568,16 @@
         optsHtml += `<option value="__blocked__">Blocked (${blockedStudents.length})</option>`;
       }
       rosterGroupFilter.innerHTML = optsHtml;
-      rosterGroupFilter.value = prevVal || 'all';
+      if (prevVal === '__blocked__' && blockedStudents.length > 0) rosterGroupFilter.value = '__blocked__';
+      else if (prevVal !== 'all' && rosterGroups.some(g => g.id === prevVal)) rosterGroupFilter.value = prevVal;
+      else { selectedRosterGroup = 'all'; rosterGroupFilter.value = 'all'; }
       initCustomSelect(rosterGroupFilter);
 
       groupManageRow.style.display = (selectedRosterGroup !== 'all' && selectedRosterGroup !== '__blocked__') ? 'flex' : 'none';
 
       let list = rosterStudents;
-      if (selectedRosterGroup === '__blocked__') {
-        list = blockedStudents;
-      } else if (selectedRosterGroup !== 'all') {
+      if (selectedRosterGroup === '__blocked__') list = blockedStudents;
+      else if (selectedRosterGroup !== 'all') {
         const grp = rosterGroups.find(g => g.id === selectedRosterGroup);
         const set = new Set(grp ? grp.studentIds : []);
         list = rosterStudents.filter(s => set.has(s.studentId));
@@ -636,14 +587,15 @@
         return;
       }
       rosterList.innerHTML = list.map(s => {
+        const isBlk = selectedRosterGroup === '__blocked__';
         const scoreDisplay = rosterScoreType === 'quiz' ? `${s.quizMarks || 0} marks` : `${s.points || 0} pts`;
         return `
           <div class="roster-item" data-sid="${escapeHtml(s.studentId)}" style="cursor:pointer;" title="View student history">
             <div style="min-width:0;">
               <div style="font-weight:700;font-size:0.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.name)}</div>
-              <div style="font-size:0.76rem;color:var(--text-muted);">${scoreDisplay} &bull; Tap for history</div>
+              <div style="font-size:0.76rem;color:${isBlk ? '#ef4444' : 'var(--text-muted)'};">${isBlk ? 'Blocked' : scoreDisplay} &bull; Tap for history</div>
             </div>
-            <button type="button" class="btn btn-secondary btn-sm remove-st-btn" data-sid="${escapeHtml(s.studentId)}">Remove</button>
+            <button type="button" class="btn btn-secondary btn-sm ${isBlk ? 'unblock-st-btn' : 'remove-st-btn'}" data-sid="${escapeHtml(s.studentId)}">${isBlk ? 'Unblock' : 'Remove'}</button>
           </div>
         `;
       }).join('');
@@ -655,6 +607,11 @@
         e.stopPropagation();
         await fetch(`/api/teacher/students/${encodeURIComponent(btn.dataset.sid)}`, { method: 'DELETE', headers: authHeaders() });
         showToast('Student removed'); loadRoster();
+      }));
+      rosterList.querySelectorAll('.unblock-st-btn').forEach(btn => btn.addEventListener('click', async e => {
+        e.stopPropagation();
+        await fetch(`/api/teacher/block/${encodeURIComponent(btn.dataset.sid)}`, { method: 'DELETE', headers: authHeaders() });
+        showToast('Student unblocked'); loadRoster();
       }));
     }
     rosterGroupFilter.addEventListener('change', () => { selectedRosterGroup = rosterGroupFilter.value; renderRoster(); });
@@ -700,8 +657,20 @@
       return arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     }
 
+    function renderLiveBanner() {
+      const b = document.getElementById('liveRejoinBanner');
+      if (!b) return;
+      if (liveSummary) {
+        b.style.display = 'flex';
+        b.innerHTML = `<div><span class="badge badge-live">Live</span> <strong style="margin-left:0.5rem;">${escapeHtml(liveSummary.challengeName)}</strong></div><a href="/host?session=${encodeURIComponent(liveSummary.sessionId)}" class="btn btn-primary btn-sm">Rejoin Host</a>`;
+      } else {
+        b.style.display = 'none';
+      }
+    }
+
     function renderActiveTab(withAnim = true) {
       closeFloatingCardMenu();
+      renderLiveBanner();
       if (withAnim) {
         mainContentArea.classList.remove('tab-swap-anim');
         void mainContentArea.offsetWidth;
@@ -719,6 +688,9 @@
       deleteAllBtn.style.display = activeTab === 'deleted' ? 'inline-flex' : 'none';
       deletedWarningBanner.style.display = activeTab === 'deleted' ? 'flex' : 'none';
       lbControlsWrap.style.display = activeTab === 'leaderboard' ? 'flex' : 'none';
+      const showViewBtns = activeTab !== 'leaderboard';
+      document.getElementById('viewGridBtn').style.display = showViewBtns ? 'inline-flex' : 'none';
+      document.getElementById('viewMenuBtn').style.display = showViewBtns ? 'inline-flex' : 'none';
 
       if (activeTab === 'challenges') {
         sectionCountTitle.textContent = `Your Challenges (${challenges.length})`;
@@ -771,7 +743,8 @@
             else if (act === 'export_json') exportChallengeFile(ch, 'json');
             else if (act === 'export_txt') exportChallengeFile(ch, 'txt');
             else {
-              await fetch(`/api/challenges/${encodeURIComponent(id)}/${act}`, { method: 'POST', headers: authHeaders() });
+              const r = await fetch(`/api/challenges/${encodeURIComponent(id)}/${act}`, { method: 'POST', headers: authHeaders() });
+              if (!r.ok) { showToast((await r.json()).error || 'Error', true); return; }
               showToast(act === 'archive' ? 'Moved to Archived' : 'Moved to Deleted');
               await Promise.all([loadChallenges(), loadArchived(), loadDeleted()]);
               renderActiveTab(false);
@@ -786,6 +759,10 @@
           selectedChallenge = ch; isPublicStart = false; modalGameTitle.textContent = ch.name;
           document.querySelectorAll('#modalVisSelector .vis-pill').forEach(p => p.classList.toggle('active', p.dataset.pub === '0'));
           syncModalGroupUI();
+          const busy = liveSummary && liveSummary.challengeId !== ch.id;
+          liveConflictNote.style.display = busy ? 'block' : 'none';
+          liveConflictNote.textContent = busy ? `"${liveSummary.challengeName}" is currently Live.` : '';
+          modalStartBtn.disabled = Boolean(busy);
           actionModal.classList.add('open');
         }));
         return;
@@ -855,19 +832,44 @@
             </div>
             <div class="game-card-body">
               <div class="game-card-title">${escapeHtml(ch.name)}</div>
+              <div class="game-card-meta">${(ch.questions || []).length} questions</div>
             </div>
           </div>
         `).join('')}</div>`;
+        const gridEl = mainContentArea.querySelector('.challenges-grid');
+        gridEl.querySelectorAll('.game-menu-btn').forEach(btn => btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const id = btn.dataset.menuId;
+          const itemsHtml = `
+            <button type="button" class="card-dropdown-item" data-act="restore" data-id="${escapeHtml(id)}">Restore</button>
+            <button type="button" class="card-dropdown-item" data-act="perm_delete" data-id="${escapeHtml(id)}" style="color:#ef4444;">Delete permanently</button>
+          `;
+          openFloatingCardMenu(btn, itemsHtml, async item => {
+            const act = item.dataset.act;
+            if (act === 'restore') {
+              await fetch(`/api/deleted/${encodeURIComponent(id)}/restore`, { method: 'POST', headers: authHeaders() });
+              showToast('Challenge restored');
+            } else {
+              await fetch(`/api/deleted/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders() });
+              showToast('Deleted permanently');
+            }
+            await Promise.all([loadChallenges(), loadDeleted()]);
+            renderActiveTab(false);
+          });
+        }));
         return;
       }
 
       if (activeTab === 'leaderboard') {
+        moveGlideIndicator(lbTypePills);
         sectionCountTitle.textContent = lbType === 'quiz' ? 'Class Quizzes Leaderboard' : 'Class MCQ Leaderboard';
-        const filtered = [...rosterStudents].map((s, idx) => ({
-          ...s,
-          rank: idx + 1,
-          displayScore: lbType === 'quiz' ? `${s.quizMarks || 0} marks` : `${s.points || 0} pts`
-        }));
+        const filtered = [...rosterStudents]
+          .sort((a, b) => lbType === 'quiz' ? ((b.quizMarks || 0) - (a.quizMarks || 0)) : ((b.points || 0) - (a.points || 0)))
+          .map((s, idx) => ({
+            ...s,
+            rank: idx + 1,
+            displayScore: lbType === 'quiz' ? `${s.quizMarks || 0} marks` : `${s.points || 0} pts`
+          }));
 
         mainContentArea.innerHTML = `
           <section class="panel-card">
@@ -912,6 +914,18 @@
         renderActiveTab(true);
       });
     });
+    document.getElementById('brandHomeBtn').addEventListener('click', e => {
+      e.preventDefault();
+      activeTab = 'challenges';
+      history.replaceState(null, '', '/challenges');
+      renderActiveTab(true);
+    });
+
+    window.addEventListener('resize', () => {
+      moveGlideIndicator(mainNavPills);
+      moveGlideIndicator(lbTypePills);
+      moveGlideIndicator(rosterScoreTypePills);
+    });
 
     document.querySelectorAll('#modalVisSelector .vis-pill').forEach(btn => btn.addEventListener('click', () => {
       isPublicStart = btn.dataset.pub === '1';
@@ -932,6 +946,17 @@
     });
 
     sortSelect.addEventListener('change', () => { sortMode = sortSelect.value; localStorage.setItem('challengesSort', sortMode); renderActiveTab(false); });
+
+    deleteAllBtn.addEventListener('click', () => { if (deleted.length > 0) confirmDeleteAllModal.classList.add('open'); });
+    document.getElementById('cancelDelAllBtn').addEventListener('click', () => confirmDeleteAllModal.classList.remove('open'));
+    confirmDeleteAllModal.addEventListener('click', e => { if (e.target === confirmDeleteAllModal) confirmDeleteAllModal.classList.remove('open'); });
+    document.getElementById('confirmDelAllBtn').addEventListener('click', async () => {
+      await fetch('/api/deleted', { method: 'DELETE', headers: authHeaders() });
+      confirmDeleteAllModal.classList.remove('open');
+      showToast('All deleted challenges removed permanently');
+      await loadDeleted();
+      renderActiveTab(false);
+    });
 
     async function loadChallenges() {
       const d = await (await fetch('/api/challenges', { headers: authHeaders() })).json();
@@ -958,7 +983,7 @@
     const sock = createSocketClient({
       onOpen() { sock.send('register_teacher', { token: localStorage.getItem('authToken') }); },
       onMessage(type, payload) {
-        if (type === 'live_status') { liveSummary = payload; if (activeTab === 'challenges') renderActiveTab(false); }
+        if (type === 'live_status') { liveSummary = payload; renderLiveBanner(); if (activeTab === 'challenges') renderActiveTab(false); }
         else if (type === 'challenges_updated') { challenges = payload.challenges || []; if (activeTab === 'challenges') renderActiveTab(false); }
         else if (type === 'roster_updated') { loadRoster(); }
         else if (type === 'notifications_updated' && notifCtrl) { notifCtrl.renderNotifications(payload); }

@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const nodemailer = require('nodemailer');
 const { WebSocketServer } = require('ws');
 
@@ -267,6 +268,7 @@ async function sendVerificationEmail(req, user) {
   user.verifyExpires = Date.now() + 24 * 60 * 60 * 1000;
   saveDB();
   const verifyUrl = `${getBaseUrl(req)}/api/auth/verify?token=${encodeURIComponent(token)}`;
+  console.log(`\n[EMAIL VERIFY] To: ${user.email}\nLink: ${verifyUrl}\n`);
   if (hasSmtpEnv()) {
     try {
       await createMailer().sendMail({
@@ -292,6 +294,7 @@ async function sendPasswordResetEmail(req, user) {
   user.resetExpires = Date.now() + 30 * 60 * 1000;
   saveDB();
   const resetUrl = `${getBaseUrl(req)}/auth?role=${encodeURIComponent(user.role)}&mode=login&resetToken=${encodeURIComponent(token)}`;
+  console.log(`\n[PASSWORD RESET] To: ${user.email}\nCode: ${code}\nLink: ${resetUrl}\n`);
   if (hasSmtpEnv()) {
     try {
       await createMailer().sendMail({
@@ -314,6 +317,303 @@ function isBlockedByTeacher(teacherId, studentId, accountId) {
   if (studentId && map[studentId]) return true;
   if (accountId && Object.values(map).some(b => b.accountId && b.accountId === accountId)) return true;
   return false;
+}
+
+// --- Pure-Node Document Extraction (DOCX, DOC, PDF, TXT, JSON) ---
+function decodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(Number(d)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+
+function extractTextFromDocx(buf) {
+  // Scan ZIP Central Directory (PK\x01\x02) or Local File Headers (PK\x03\x04)
+  let eocdOffset = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocdOffset = i; break; }
+  }
+  const files = [];
+  if (eocdOffset !== -1) {
+    const cdSize = buf.readUInt32LE(eocdOffset + 12);
+    const cdOffset = buf.readUInt32LE(eocdOffset + 16);
+    let pos = cdOffset;
+    while (pos + 46 <= cdOffset + cdSize && pos + 46 <= buf.length) {
+      if (buf.readUInt32LE(pos) !== 0x02014b50) break;
+      const compMethod = buf.readUInt16LE(pos + 10);
+      const compSize = buf.readUInt32LE(pos + 20);
+      const fnameLen = buf.readUInt16LE(pos + 28);
+      const extraLen = buf.readUInt16LE(pos + 30);
+      const commentLen = buf.readUInt16LE(pos + 32);
+      const lfhOffset = buf.readUInt32LE(pos + 42);
+      const fname = buf.toString('utf8', pos + 46, pos + 46 + fnameLen);
+      files.push({ fname, compMethod, compSize, lfhOffset });
+      pos += 46 + fnameLen + extraLen + commentLen;
+    }
+  }
+  const docEntry = files.find(f => f.fname === 'word/document.xml');
+  if (!docEntry) return '';
+  const lfh = docEntry.lfhOffset;
+  if (lfh + 30 > buf.length || buf.readUInt32LE(lfh) !== 0x04034b50) return '';
+  const lfhNameLen = buf.readUInt16LE(lfh + 26);
+  const lfhExtraLen = buf.readUInt16LE(lfh + 28);
+  const dataStart = lfh + 30 + lfhNameLen + lfhExtraLen;
+  const compSlice = buf.subarray(dataStart, dataStart + docEntry.compSize);
+  let xml = '';
+  if (docEntry.compMethod === 0) xml = compSlice.toString('utf8');
+  else if (docEntry.compMethod === 8) xml = zlib.inflateRawSync(compSlice).toString('utf8');
+  else return '';
+
+  const withBreaks = xml
+    .replace(/<\/w:p>/g, '\n')
+    .replace(/<w:br[^>]*\/>/g, '\n')
+    .replace(/<w:cr[^>]*\/>/g, '\n')
+    .replace(/<w:tab[^>]*\/>/g, ' ')
+    .replace(/<[^>]+>/g, '');
+  return decodeXmlEntities(withBreaks);
+}
+
+function unescapePdfString(raw) {
+  let out = '';
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '\\' && i + 1 < raw.length) {
+      const next = raw[++i];
+      if (next === 'n') out += '\n';
+      else if (next === 'r') out += '\r';
+      else if (next === 't') out += '\t';
+      else if (next === 'b') out += '\b';
+      else if (next === 'f') out += '\f';
+      else if (next === '(' || next === ')' || next === '\\') out += next;
+      else if (/[0-7]/.test(next)) {
+        let oct = next;
+        if (i + 1 < raw.length && /[0-7]/.test(raw[i + 1])) oct += raw[++i];
+        if (i + 1 < raw.length && /[0-7]/.test(raw[i + 1])) oct += raw[++i];
+        out += String.fromCharCode(parseInt(oct, 8));
+      } else {
+        out += next;
+      }
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+function extractTextFromPdfStream(streamText) {
+  const chunks = [];
+  // Match BT ... ET text blocks
+  const btRegex = /BT([\s\S]*?)ET/g;
+  let bt;
+  while ((bt = btRegex.exec(streamText)) !== null) {
+    const block = bt[1];
+    const lines = block.split(/\r?\n/);
+    for (const line of lines) {
+      let lineText = '';
+      // Match TJ arrays [...] TJ
+      const tjArrRegex = /\[([^\]]*)\]\s*TJ/g;
+      let m;
+      let foundInLine = false;
+      while ((m = tjArrRegex.exec(line)) !== null) {
+        foundInLine = true;
+        const inner = m[1];
+        const strRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9a-fA-F]+)>/g;
+        let sm;
+        while ((sm = strRegex.exec(inner)) !== null) {
+          if (sm[1] !== undefined) lineText += unescapePdfString(sm[1]);
+          else if (sm[2] !== undefined) {
+            const hex = sm[2];
+            for (let k = 0; k + 1 < hex.length; k += 2) {
+              const code = parseInt(hex.slice(k, k + 2), 16);
+              if (code >= 32 && code <= 126) lineText += String.fromCharCode(code);
+            }
+          }
+        }
+      }
+      // Match single Tj strings (...) Tj
+      const tjSingleRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*(?:Tj|'|")/g;
+      while ((m = tjSingleRegex.exec(line)) !== null) {
+        foundInLine = true;
+        lineText += unescapePdfString(m[1]);
+      }
+      if (foundInLine && lineText.trim()) chunks.push(lineText);
+      else if (/\b(?:Td|TD|T\*)\b/.test(line) && chunks.length > 0 && chunks[chunks.length - 1] !== '\n') {
+        chunks.push('\n');
+      }
+    }
+    chunks.push('\n');
+  }
+  return chunks.join('').replace(/\n{3,}/g, '\n\n');
+}
+
+function extractTextFromPdf(buf) {
+  const rawLatin = buf.toString('latin1');
+  const extracted = [];
+  const streamRegex = /stream\r?\n([\s\S]*?)endstream/g;
+  let match;
+  while ((match = streamRegex.exec(rawLatin)) !== null) {
+    const headerStart = Math.max(0, match.index - 220);
+    const header = rawLatin.slice(headerStart, match.index);
+    const streamBody = Buffer.from(match[1], 'latin1');
+    let decoded = '';
+    if (/\/FlateDecode/i.test(header)) {
+      try { decoded = zlib.inflateSync(streamBody).toString('latin1'); }
+      catch {
+        try { decoded = zlib.inflateRawSync(streamBody).toString('latin1'); }
+        catch { decoded = ''; }
+      }
+    } else {
+      decoded = match[1];
+    }
+    if (decoded && /BT[\s\S]*ET/.test(decoded)) {
+      const t = extractTextFromPdfStream(decoded);
+      if (t.trim()) extracted.push(t);
+    }
+  }
+  return extracted.join('\n').trim();
+}
+
+function parseRawQuestionsText(raw, filename) {
+  const clean = String(raw || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = clean.split('\n').map(l => l.trim()).filter(Boolean);
+  const explicitQuiz = /\b(?:model\s*answer|marks?\s*:)/i.test(clean);
+  const hasChoices = lines.some(l => /^(?:\*?\s*)?(?:\[?[A-D]\]?)[).:\-\s]\s*\S+/i.test(l));
+  const isQuiz = explicitQuiz && !hasChoices;
+
+  const questions = [];
+  let cur = null;
+
+  function flushCurrent() {
+    if (!cur || !cur.text) return;
+    if (isQuiz || cur._forceQuiz) {
+      if (cur.modelAnswer || isQuiz) {
+        questions.push({
+          id: genId('q'),
+          text: cur.text,
+          modelAnswer: cur.modelAnswer || 'Review answer',
+          maxMarks: Math.max(1, cur.maxMarks || 1)
+        });
+      }
+    } else {
+      const filled = ['A', 'B', 'C', 'D'].filter(k => cur.choices[k] && cur.choices[k].trim() !== '');
+      if (filled.length >= 2) {
+        let corr = (cur.correct || []).filter(c => filled.includes(c));
+        if (corr.length === 0) corr = [filled[0]];
+        if (corr.length > 1 && corr.length >= filled.length) {
+          corr = corr.slice(0, filled.length - 1);
+        }
+        const isMult = corr.length >= 2;
+        questions.push({
+          id: genId('q'),
+          text: cur.text,
+          choices: cur.choices,
+          correct: isMult ? corr : corr[0],
+          isMultiple: isMult,
+          isDouble: Boolean(cur.isDouble),
+          maxPoints: cur.maxPoints || (cur.isDouble ? 2000 : 1000),
+          duration: cur.duration || 20
+        });
+      }
+    }
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^(?:challenge|title|type)\s*:/i.test(line)) continue;
+
+    // Choice line: A) ..., A. ..., A: ..., *A) ...
+    const choiceMatch = line.match(/^(\*)?\s*\(?([A-Da-d])\)?[).:\-]\s+(.+)$/);
+    if (choiceMatch && cur && !isQuiz) {
+      const key = choiceMatch[2].toUpperCase();
+      let val = choiceMatch[3].trim();
+      let markedCorrect = Boolean(choiceMatch[1]);
+      if (/\(\s*correct\s*\)|\[\s*x\s*\]|\*\s*$/i.test(val)) {
+        markedCorrect = true;
+        val = val.replace(/\(\s*correct\s*\)|\[\s*x\s*\]|\*\s*$/gi, '').trim();
+      }
+      cur.choices[key] = val;
+      if (markedCorrect && !cur.correct.includes(key)) cur.correct.push(key);
+      continue;
+    }
+
+    // Correct answer line
+    const corrLine = line.match(/^(?:correct(?:\s+answers?)?|answers?|ans)\s*[:.\-]\s*(.+)$/i);
+    if (corrLine && cur) {
+      const rawAns = corrLine[1].trim();
+      if (!isQuiz && /^[A-D](?:\s*[,;&\s]\s*[A-D])*$/i.test(rawAns)) {
+        const picks = rawAns.toUpperCase().match(/[A-D]/g) || [];
+        cur.correct = [...new Set(picks)];
+        continue;
+      } else if (isQuiz || !hasChoices) {
+        cur._forceQuiz = true;
+        cur.modelAnswer = rawAns;
+        continue;
+      }
+    }
+
+    // Model answer line
+    const modelLine = line.match(/^(?:model\s*answer|reference\s*answer)\s*[:.\-]\s*(.+)$/i);
+    if (modelLine && cur) {
+      cur._forceQuiz = true;
+      cur.modelAnswer = modelLine[1].trim();
+      continue;
+    }
+
+    // Marks / Points / Timer / Double
+    const marksLine = line.match(/^(?:marks?|score)\s*[:.\-]?\s*(\d+)/i);
+    if (marksLine && cur) {
+      cur.maxMarks = Math.max(1, parseInt(marksLine[1], 10));
+      continue;
+    }
+    const ptsLine = line.match(/^(?:max\s*points|points?)\s*[:.\-]?\s*(\d+)/i);
+    if (ptsLine && cur) {
+      cur.maxPoints = Math.max(1, parseInt(ptsLine[1], 10));
+      continue;
+    }
+    const durLine = line.match(/^(?:duration|timer|time)\s*[:.\-]?\s*(\d+)/i);
+    if (durLine && cur) {
+      cur.duration = Math.max(3, Math.min(300, parseInt(durLine[1], 10)));
+      continue;
+    }
+    if (/^\(?\s*(?:double\s*points|x2)\s*\)?$/i.test(line) && cur) {
+      cur.isDouble = true;
+      continue;
+    }
+
+    // Question header: Q1:, Question 1:, 1., 1), or a line ending with '?'
+    const qHeader = line.match(/^(?:question\s*\d+|q\s*\d+|q|\d+)\s*[).:\-]\s*(.+)$/i);
+    if (qHeader || line.endsWith('?') || !cur) {
+      flushCurrent();
+      const qText = qHeader ? qHeader[1].trim() : line;
+      cur = {
+        text: qText,
+        choices: { A: '', B: '', C: '', D: '' },
+        correct: [],
+        modelAnswer: '',
+        maxMarks: 1,
+        maxPoints: 1000,
+        duration: 20,
+        isDouble: false
+      };
+    } else if (cur && cur.modelAnswer) {
+      cur.modelAnswer += ' ' + line;
+    } else if (cur && !cur.choices.A) {
+      cur.text += ' ' + line;
+    }
+  }
+  flushCurrent();
+
+  const detectedType = questions.some(q => q.modelAnswer !== undefined) ? 'quiz' : 'mcq';
+  const titleLine = lines.find(l => /^(?:challenge|title)\s*:/i.test(l));
+  const cleanName = titleLine
+    ? titleLine.replace(/^(?:challenge|title)\s*:/i, '').trim()
+    : String(filename || 'Imported Challenge').replace(/\.[a-z0-9]+$/i, '').trim();
+
+  return { name: cleanName || 'Imported Challenge', challengeType: detectedType, questions };
 }
 
 function gradeWrittenAnswer(studentText, modelAnswer, maxMarks) {
@@ -364,8 +664,8 @@ function gradeWrittenAnswer(studentText, modelAnswer, maxMarks) {
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
 const PAGES = ['challenges', 'editor', 'host', 'student', 'archived', 'deleted', 'results', 'auth', 'settings', 'leaderboard', 'history', 'install'];
 app.get('/', (req, res) => {
@@ -645,7 +945,6 @@ app.put('/api/auth/profile', (req, res) => {
   res.json({ user: sanitizeUser(user) });
 });
 
-// OAuth System
 const oauthStates = new Map();
 
 function finishOAuthLogin(req, res, { provider, providerId, email, name, role, mode, returnTo, studentId, isApp }) {
@@ -752,6 +1051,82 @@ app.get('/api/auth/oauth/github/callback', async (req, res) => {
     }
     finishOAuthLogin(req, res, { provider: 'github', providerId: String(info.id), email, name: info.name || info.login, role: meta.role, mode: meta.mode, returnTo: meta.returnTo, studentId: meta.studentId, isApp: meta.isApp });
   } catch (err) { res.status(500).send('GitHub login failed: ' + err.message); }
+});
+
+// Import Parser Endpoint (JSON, TXT, DOCX, DOC, PDF)
+app.post('/api/challenges/parse-import', (req, res) => {
+  const user = requireTeacher(req, res);
+  if (!user) return;
+  const { filename, dataBase64 } = req.body || {};
+  const fn = String(filename || '').toLowerCase();
+  if (!dataBase64) return res.status(400).json({ error: 'No file data received.' });
+
+  try {
+    const buf = Buffer.from(dataBase64, 'base64');
+    if (fn.endsWith('.json')) {
+      const parsed = JSON.parse(buf.toString('utf8'));
+      const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed && parsed.questions) ? parsed.questions : null);
+      if (!rawList || rawList.length < 1) return res.status(400).json({ error: 'JSON file contains no questions.' });
+      const detectedType = (parsed && parsed.challengeType === 'quiz') || rawList.some(q => q.modelAnswer !== undefined) ? 'quiz' : 'mcq';
+      const questions = rawList.map((q, i) => {
+        if (!q || !q.text) return null;
+        if (detectedType === 'quiz') {
+          return {
+            id: genId('q'), text: String(q.text).trim(),
+            modelAnswer: String(q.modelAnswer || '').trim(),
+            maxMarks: Math.max(1, parseInt(q.maxMarks, 10) || 1)
+          };
+        }
+        const ch = q.choices && typeof q.choices === 'object' ? q.choices : {};
+        const choices = { A: String(ch.A || '').trim(), B: String(ch.B || '').trim(), C: String(ch.C || '').trim(), D: String(ch.D || '').trim() };
+        const filled = ['A', 'B', 'C', 'D'].filter(k => choices[k] !== '');
+        if (filled.length < 2) return null;
+        let corr = Array.isArray(q.correct) ? q.correct.filter(c => filled.includes(c)) : (filled.includes(q.correct) ? [q.correct] : [filled[0]]);
+        if (corr.length === 0) corr = [filled[0]];
+        if (corr.length > 1 && corr.length >= filled.length) corr = corr.slice(0, filled.length - 1);
+        const isMulti = corr.length >= 2;
+        return {
+          id: genId('q'), text: String(q.text).trim(), choices,
+          correct: isMulti ? corr : corr[0], isMultiple: isMulti,
+          isDouble: Boolean(q.isDouble),
+          maxPoints: Math.max(1, parseInt(q.maxPoints, 10) || (q.isDouble ? 2000 : 1000)),
+          duration: Math.max(3, Math.min(300, parseInt(q.duration, 10) || 20))
+        };
+      }).filter(Boolean);
+
+      if (questions.length < 1) return res.status(400).json({ error: 'No valid questions found in JSON.' });
+      return res.json({
+        name: (!Array.isArray(parsed) && parsed.name) ? String(parsed.name).trim() : filename.replace(/\.json$/i, ''),
+        challengeType: detectedType,
+        questions
+      });
+    }
+
+    let extractedText = '';
+    if (fn.endsWith('.docx')) {
+      extractedText = extractTextFromDocx(buf);
+    } else if (fn.endsWith('.pdf')) {
+      extractedText = extractTextFromPdf(buf);
+      if (!extractedText || extractedText.length < 8) {
+        return res.status(422).json({ error: 'This PDF appears to be a scanned image with no selectable text.', needsOcr: true });
+      }
+    } else if (fn.endsWith('.doc')) {
+      const ascii = buf.toString('latin1').replace(/[^\x20-\x7E\r\n]/g, ' ');
+      const utf16 = buf.toString('utf16le').replace(/[^\x20-\x7E\r\n]/g, ' ');
+      extractedText = utf16.length > ascii.length ? utf16 : ascii;
+    } else {
+      extractedText = buf.toString('utf8');
+    }
+
+    const parsedDoc = parseRawQuestionsText(extractedText, filename);
+    if (!parsedDoc.questions || parsedDoc.questions.length < 1) {
+      return res.status(400).json({ error: 'Could not recognize questions. Format like "1. Question?" followed by "A) ... B) ... Correct: A".' });
+    }
+    res.json(parsedDoc);
+  } catch (err) {
+    console.error('Import parse error:', err);
+    res.status(400).json({ error: 'Failed to read or parse file.' });
+  }
 });
 
 // Challenges API
@@ -942,7 +1317,6 @@ app.post('/api/notifications/clear', (req, res) => {
   res.json({ ok: true });
 });
 
-// Solo / Restart Practice API
 app.get('/api/student/solo/:challengeId', (req, res) => {
   const ch = db.challenges.find(c => c.id === req.params.challengeId)
     || db.archived.find(c => c.id === req.params.challengeId);
@@ -974,10 +1348,8 @@ app.post('/api/student/solo/:challengeId/submit', (req, res) => {
     || db.archived.find(c => c.id === req.params.challengeId);
   if (!ch) return res.status(404).json({ error: 'Challenge not found.' });
 
-  const { studentId, studentName, answers } = req.body || {};
-  const user = getAuthUser(req);
+  const { studentId, answers } = req.body || {};
   const sid = String(studentId || '').trim();
-  const name = String((user && user.name) || studentName || 'Student').trim().slice(0, 48);
   const ansMap = answers || {};
   const isQuiz = ch.challengeType === 'quiz';
   let totalScore = 0;
@@ -994,12 +1366,9 @@ app.post('/api/student/solo/:challengeId/submit', (req, res) => {
       if (grade.percentage >= 60) correctCount++;
       else {
         wrongQuestions.push({
-          questionNumber: i + 1,
-          questionText: q.text,
-          chosen: studentText || '(No answer)',
-          correct: q.modelAnswer,
-          earned: grade.earned,
-          maxMarks: q.maxMarks
+          questionNumber: i + 1, questionText: q.text,
+          chosen: studentText || '(No answer)', correct: q.modelAnswer,
+          earned: grade.earned, maxMarks: q.maxMarks
         });
       }
       questionBreakdown.push({
@@ -1011,14 +1380,14 @@ app.post('/api/student/solo/:challengeId/submit', (req, res) => {
       const studentAns = ansMap[q.id];
       const correctAnswers = Array.isArray(q.correct) ? q.correct : [q.correct];
       let isCorrect = false;
-
       if (q.isMultiple) {
         const studentChoices = Array.isArray(studentAns) ? studentAns : (studentAns ? [studentAns] : []);
         const sSet = new Set(studentChoices);
         const cSet = new Set(correctAnswers);
         isCorrect = sSet.size === cSet.size && [...sSet].every(x => cSet.has(x));
       } else {
-        isCorrect = correctAnswers.includes(studentAns);
+        const pick = Array.isArray(studentAns) ? studentAns[0] : studentAns;
+        isCorrect = correctAnswers.includes(pick);
       }
 
       const earned = isCorrect ? (Number(q.maxPoints) || 1000) : 0;
@@ -1026,8 +1395,7 @@ app.post('/api/student/solo/:challengeId/submit', (req, res) => {
       if (isCorrect) correctCount++;
       else {
         wrongQuestions.push({
-          questionNumber: i + 1,
-          questionText: q.text,
+          questionNumber: i + 1, questionText: q.text,
           chosen: Array.isArray(studentAns) ? studentAns.join(', ') : (studentAns || 'No answer'),
           correct: correctAnswers.join(', ')
         });
@@ -1037,21 +1405,13 @@ app.post('/api/student/solo/:challengeId/submit', (req, res) => {
 
   const teacher = db.users.find(u => u.id === ch.ownerId);
   const entry = {
-    id: genId('sol'),
-    challengeId: ch.id,
-    challengeName: ch.name,
+    id: genId('sol'), challengeId: ch.id, challengeName: ch.name,
     challengeType: ch.challengeType || 'mcq',
-    ownerId: ch.ownerId,
-    teacherName: teacher ? teacher.name : 'Teacher',
-    finishedAt: Date.now(),
-    rank: 1,
-    totalParticipants: 1,
-    points: totalScore,
-    disconnected: false,
-    correctCount,
-    totalQuestions: ch.questions.length,
-    wrongQuestions,
-    questionBreakdown: isQuiz ? questionBreakdown : undefined,
+    ownerId: ch.ownerId, teacherName: teacher ? teacher.name : 'Teacher',
+    finishedAt: Date.now(), rank: 1, totalParticipants: 1,
+    points: totalScore, disconnected: false,
+    correctCount, totalQuestions: ch.questions.length,
+    wrongQuestions, questionBreakdown: isQuiz ? questionBreakdown : undefined,
     sessionMode: 'solo'
   };
 
@@ -1061,12 +1421,7 @@ app.post('/api/student/solo/:challengeId/submit', (req, res) => {
     saveDB();
   }
 
-  res.json({
-    result: entry,
-    totalScore,
-    correctCount,
-    totalQuestions: ch.questions.length
-  });
+  res.json({ result: entry, totalScore, correctCount, totalQuestions: ch.questions.length });
 });
 
 app.get('/api/results/:challengeId', (req, res) => {
@@ -1444,6 +1799,7 @@ function markStudentDisconnected(s, stId) {
   p.disconnected = true;
 
   const errText = `${p.name} has disconnected from the challenge: ${s.challengeName} and cannot join again.`;
+  const studentErrText = `You have disconnected from the challenge: ${s.challengeName} and cannot join again.`;
   const notif = {
     id: genId('notif'),
     ownerId: s.ownerId,
@@ -1463,8 +1819,10 @@ function markStudentDisconnected(s, stId) {
   broadcastTeacher(s.ownerId, 'notifications_updated', db.notifications.filter(n => n.ownerId === s.ownerId && n.type !== 'live_available'));
   wss.clients.forEach(c => {
     if (c.readyState === 1 && c.meta && c.meta.role === 'student' && c.meta.studentId === stId) {
+      if (c.meta.sessionId === s.sessionId) c.meta.sessionId = null;
       sendWS(c, 'notifications_updated', db.notifications.filter(n => Array.isArray(n.participantIds) && n.participantIds.includes(stId)));
-      sendWS(c, 'new_notification_alert', { message: errText, isError: true });
+      sendWS(c, 'disconnected_from_challenge', { challengeName: s.challengeName, message: studentErrText });
+      sendWS(c, 'student_state', { active: false });
     }
   });
 
@@ -1514,11 +1872,11 @@ function buildStudentState(s, studentId) {
     } : null,
     timeLeft: s.timeLeft, myAnswer: myAnswer ? myAnswer.choice : null,
     myRoundResult: s.status === 'breakdown' ? (myAnswer || { choice: null, isCorrect: false, earned: 0 }) : null,
-    correctChoice: s.status === 'breakdown' && q ? (q.modelAnswer || q.correct) : null,
+    correctChoice: s.status === 'breakdown' && q ? (q.modelAnswer || (Array.isArray(q.correct) ? q.correct.join(', ') : q.correct)) : null,
     breakdown: s.lastBreakdown, leaderboard: s.lastLeaderboard,
     hostAway: countHostConnections(s.sessionId) === 0,
     autoPilotSecondsLeft: s.autoPilotSecondsLeft,
-    me: meRanked ? { id: meRanked.id, name: meRanked.name, points: meRanked.points, disconnected: Boolean(meRanked.disconnected), rank: meRanked.rank } : null
+    me: meRanked ? { id: meRanked.id, name: meRanked.name, points: meRanked.points, correctCount: meRanked.correctCount, disconnected: Boolean(meRanked.disconnected), rank: meRanked.rank } : null
   };
 }
 
@@ -1552,7 +1910,7 @@ function startQuestionPhase(s, index) {
   if (!q) { finishLiveSession(s); return; }
   s.participants.forEach(p => { p.prevPoints = p.points; });
   if (q.isDouble) {
-    s.status = 'double_anim'; s.timeLeft = q.duration; syncSession(s);
+    s.status = 'double_anim'; s.timeLeft = q.duration || 20; syncSession(s);
     s.doubleAnimTimer = setTimeout(() => { beginQuestionTimer(s); }, 2300);
   } else { beginQuestionTimer(s); }
 }
@@ -1709,7 +2067,8 @@ function finishLiveSession(s) {
   const finalPayload = {
     challengeId: s.challengeId, challengeName: s.challengeName,
     challengeType: s.challengeType || 'mcq',
-    top5: sorted.slice(0, 5).map(p => ({ id: p.id, name: p.name, points: p.disconnected ? 0 : p.points, disconnected: Boolean(p.disconnected), rank: p.rank })),
+    top5: sorted.slice(0, 5).map(p => ({ id: p.id, name: p.name, points: p.disconnected ? 0 : p.points, correctCount: p.correctCount, disconnected: Boolean(p.disconnected), rank: p.rank })),
+    totalQuestions,
     totalParticipants: sorted.length
   };
   s.status = 'finished';
@@ -2012,7 +2371,8 @@ wss.on('connection', (ws, req) => {
           const cSet = new Set(correctAnswers);
           isCorrect = sSet.size === cSet.size && [...sSet].every(x => cSet.has(x));
         } else {
-          isCorrect = correctAnswers.includes(choice);
+          const pick = Array.isArray(choice) ? choice[0] : choice;
+          isCorrect = correctAnswers.includes(pick);
         }
 
         const elapsed = Math.max(0, (Date.now() - s.questionStartedAt) / 1000);
@@ -2128,7 +2488,7 @@ let lastHostNextAt = 0;
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('\n==================================================');
-  console.log('  Challenges Platform Running with OAuth & Full Quizzes');
+  console.log('  Challenges Platform Running');
   console.log(`  Local: http://localhost:${PORT}/challenges`);
   console.log('==================================================\n');
 });

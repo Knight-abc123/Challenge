@@ -6,7 +6,7 @@
   <title>Settings</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=19" />
+  <link rel="stylesheet" href="/css/style.css?v=20" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -59,7 +59,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=19"></script>
+  <script src="/js/common.js?v=20"></script>
   <script>
     initDisplayControls();
     const params = new URLSearchParams(location.search);
@@ -133,19 +133,19 @@
             </p>
             <div id="stAccError" class="error-msg-box" style="display:none;"></div>
             <div id="stAccFormBody">
-              <div class="auth-tabs" style="margin-bottom:0.9rem;">
+              <div id="stAccTabs" class="auth-tabs" style="margin-bottom:0.9rem;">
                 <button id="stTabSignup" type="button" class="auth-tab active">Sign Up</button>
                 <button id="stTabLogin" type="button" class="auth-tab">Log In</button>
               </div>
-              <div id="stAccNameWrap" style="margin-bottom:0.65rem;">
+              <div id="stAccNameWrap" class="auth-field">
                 <label class="field-label" for="stAccName">Full Name</label>
                 <input id="stAccName" type="text" class="input-box" value="${escapeHtml(localStorage.getItem('studentName') || '')}" placeholder="Your name" />
               </div>
-              <div style="margin-bottom:0.65rem;">
+              <div class="auth-field">
                 <label class="field-label" for="stAccEmail">Email</label>
                 <input id="stAccEmail" type="email" class="input-box" placeholder="student@example.com" />
               </div>
-              <div style="margin-bottom:0.75rem;">
+              <div class="auth-field">
                 <label class="field-label" for="stAccPass">Password</label>
                 <input id="stAccPass" type="password" class="input-box" placeholder="Minimum 6 characters" />
               </div>
@@ -173,10 +173,10 @@
       const isMascotHidden = localStorage.getItem('hideMascot') === '1';
       return `
         <section class="panel-card">
-          <div class="panel-title-row">
+          <div class="panel-title-row" style="margin-bottom:0;">
             <div>
-              <h2 class="panel-title">Motivational Companion</h2>
-              <span style="font-size:0.78rem;color:var(--text-secondary);">Minimalist study partner cheering you on.</span>
+              <h2 class="panel-title">MCQ Companion</h2>
+              <span style="font-size:0.78rem;color:var(--text-secondary);">Show minimalist study partner during MCQ challenges.</span>
             </div>
             <label class="toggle-switch">
               <input type="checkbox" id="toggleMascot" ${!isMascotHidden ? 'checked' : ''} />
@@ -243,6 +243,11 @@
     async function loadSettings() {
       const authData = await fetchAuthState();
       currentUser = authData.user;
+      if (!isStudentMode && (!currentUser || currentUser.role !== 'teacher')) {
+        window.location.href = '/auth';
+        return;
+      }
+
       const stName = (currentUser && currentUser.name) || localStorage.getItem('studentName') || '';
       const canEditName = currentUser && (!isStudentMode || currentUser.verified);
 
@@ -260,7 +265,7 @@
           </div>
           ${!canEditName ? '<p style="margin:0.5rem 0 0;font-size:0.76rem;color:var(--text-muted);">Verify your email to customize your display name anytime.</p>' : ''}
         </section>
-        ${renderMascotToggleCard()}
+        ${isStudentMode ? renderMascotToggleCard() : ''}
         ${renderThemeCard()}
         ${renderNotificationsToggleCard()}
       `;
@@ -315,10 +320,12 @@
         });
       }
 
+      const stTabs = document.getElementById('stAccTabs');
       const stTabSignup = document.getElementById('stTabSignup');
       const stTabLogin = document.getElementById('stTabLogin');
       const stAccSubmit = document.getElementById('stAccSubmit');
       if (stTabSignup && stTabLogin && stAccSubmit) {
+        setTimeout(() => moveGlideIndicator(stTabs, '.auth-tab.active'), 30);
         let accMode = 'signup';
         const returnUrl = '/student';
         const sidParam = `&studentId=${encodeURIComponent(getOrCreateStudentId())}`;
@@ -327,6 +334,7 @@
           document.getElementById('stAccError').style.display = 'none';
           stTabSignup.classList.toggle('active', m === 'signup');
           stTabLogin.classList.toggle('active', m === 'login');
+          moveGlideIndicator(stTabs, '.auth-tab.active');
           document.getElementById('stAccNameWrap').style.display = m === 'signup' ? 'block' : 'none';
           stAccSubmit.textContent = m === 'signup' ? 'Sign Up' : 'Log In';
           document.getElementById('stGoogleLabel').textContent = m === 'signup' ? 'Sign up with Google' : 'Log in with Google';
@@ -369,14 +377,13 @@
       if (tMascot) {
         tMascot.addEventListener('change', () => {
           localStorage.setItem('hideMascot', tMascot.checked ? '0' : '1');
-          const mEl = document.getElementById('mascotWidget');
-          if (mEl) mEl.classList.toggle('hidden', !tMascot.checked);
-          showToast(tMascot.checked ? 'Motivational companion enabled!' : 'Companion hidden');
+          showToast(tMascot.checked ? 'MCQ Companion enabled!' : 'MCQ Companion hidden');
         });
       }
 
       const pills = document.getElementById('themePrefPills');
       if (pills) {
+        setTimeout(() => moveGlideIndicator(pills), 30);
         pills.querySelectorAll('.nav-pill').forEach(btn => btn.addEventListener('click', () => {
           setThemePref(btn.dataset.themePref);
           pills.querySelectorAll('.nav-pill').forEach(x => x.classList.toggle('active', x === btn));
@@ -386,15 +393,27 @@
 
       const tInApp = document.getElementById('toggleInApp');
       const tWebPush = document.getElementById('toggleWebPush');
+      const tWebPushWrap = document.getElementById('toggleWebPushWrap');
       if (tInApp) {
         tInApp.addEventListener('change', () => {
-          localStorage.setItem('inAppNotifsOff', tInApp.checked ? '0' : '1');
-          if (tWebPush) tWebPush.disabled = !tInApp.checked;
+          const on = tInApp.checked;
+          localStorage.setItem('inAppNotifsOff', on ? '0' : '1');
+          if (!on) {
+            localStorage.setItem('webPushNotifsOff', '1');
+            if (tWebPush) { tWebPush.checked = false; tWebPush.disabled = true; }
+            if (tWebPushWrap) tWebPushWrap.classList.add('disabled');
+          } else {
+            if (tWebPush) tWebPush.disabled = false;
+            if (tWebPushWrap) tWebPushWrap.classList.remove('disabled');
+          }
         });
       }
       if (tWebPush) {
-        tWebPush.addEventListener('change', () => {
+        tWebPush.addEventListener('change', async () => {
           localStorage.setItem('webPushNotifsOff', tWebPush.checked ? '0' : '1');
+          if (tWebPush.checked && 'Notification' in window && Notification.permission !== 'granted') {
+            await Notification.requestPermission();
+          }
         });
       }
     }
