@@ -1,3 +1,17 @@
+function isRunningAsApp() {
+  try {
+    if (window.AndroidBridge) return true;
+    if (window.navigator && window.navigator.standalone) return true;
+    if (window.matchMedia) {
+      if (window.matchMedia("(display-mode: standalone)").matches) return true;
+      if (window.matchMedia("(display-mode: fullscreen)").matches) return true;
+      if (window.matchMedia("(display-mode: minimal-ui)").matches) return true;
+    }
+    if (document.referrer && document.referrer.startsWith("android-app://")) return true;
+  } catch {}
+  return false;
+}
+
 const APP_VERSION = 'v1.0.0';
 
 const systemDarkMQ = window.matchMedia('(prefers-color-scheme: dark)');
@@ -327,14 +341,19 @@ function initDisplayControls(onViewChange) {
   if (menuBtn) menuBtn.addEventListener('click', () => applyViewMode('menu'));
   applyViewMode(viewMode);
 
-  // Add Install button to footer on every page (clean /install URL)
-  const fl = document.querySelector('.footer-left-links');
-  if (fl && !fl.querySelector('a[href="/install"]') && location.pathname !== '/install') {
-    const inst = document.createElement('a');
-    inst.className = 'footer-link';
-    inst.href = '/install';
-    inst.textContent = 'Install App';
-    fl.appendChild(inst);
+  // Add Install button to footer only if NOT installed as an app
+  const fl = document.querySelector(".footer-left-links");
+  if (fl) {
+    const existing = fl.querySelector("a[href=\"/install\"]");
+    if (isRunningAsApp()) {
+      if (existing) existing.remove();
+    } else if (!existing && location.pathname !== "/install") {
+      const inst = document.createElement("a");
+      inst.className = "footer-link";
+      inst.href = "/install";
+      inst.textContent = "Install App";
+      fl.appendChild(inst);
+    }
   }
 
   const f = document.querySelector('.site-footer'), c = document.querySelector('.footer-controls');
