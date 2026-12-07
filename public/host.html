@@ -6,7 +6,7 @@
   <title>Live Challenge</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=25" />
+  <link rel="stylesheet" href="/css/style.css?v=26" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -37,10 +37,11 @@
     <div class="double-sub-anim">Double Points Question</div>
   </div>
 
+  <!-- Floating Chat Panel for Host (Header shows 'Live Chat' instead of teacher's name) -->
   <div id="hostChatPanel" class="floating-chat-panel">
     <div class="chat-panel-header">
       <div class="chat-teacher-frame">
-        <span id="htChatTeacherName">Teacher</span>
+        <span>Live Chat</span>
         <span class="status-active">Active</span>
       </div>
       <div style="display:flex;align-items:center;gap:0.4rem;">
@@ -79,7 +80,7 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=25"></script>
+  <script src="/js/common.js?v=26"></script>
   <script>
     initDisplayControls();
     requireTeacherAuth();
@@ -94,7 +95,6 @@
 
     const hostChatPanel = document.getElementById('hostChatPanel');
     const closeHostChatBtn = document.getElementById('closeHostChatBtn');
-    const htChatTeacherName = document.getElementById('htChatTeacherName');
     const chatRecipientSelect = document.getElementById('chatRecipientSelect');
     const hostChatList = document.getElementById('hostChatList');
     const htChatInput = document.getElementById('htChatInput');
@@ -102,10 +102,10 @@
     const htChatCounter = document.getElementById('htChatCounter');
 
     let currentState = null;
+    let lastLbKey = '';
     const hostChatMessages = [];
     let unreadChatCount = 0;
     const teacherName = localStorage.getItem('cachedTeacher') ? JSON.parse(localStorage.getItem('cachedTeacher')).name : 'Teacher';
-    htChatTeacherName.textContent = teacherName;
 
     initCustomSelect(chatRecipientSelect, { compact: true });
 
