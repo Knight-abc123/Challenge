@@ -30,6 +30,8 @@ const DB_PATH = path.join(DATA_DIR, 'db.json');
 const KEY_PATH = path.join(DATA_DIR, '.secret.key');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
+const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 const RECONNECT_GRACE_MS = 30 * 1000;
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -75,7 +77,8 @@ function defaultDB() {
     challenges: [], archived: [], deleted: [], notifications: [],
     results: {}, users: [], sessions: {},
     studentStats: {}, studentQuizStats: {},
-    teacherStudents: {}, teacherGroups: {}, teacherBlocked: {}, studentHistory: {}
+    teacherStudents: {}, teacherGroups: {}, teacherBlocked: {},
+    teacherUnregistered: {}, studentHistory: {}
   };
 }
 
@@ -97,6 +100,7 @@ function loadDB() {
         teacherStudents: p.teacherStudents && typeof p.teacherStudents === 'object' ? p.teacherStudents : d.teacherStudents,
         teacherGroups: p.teacherGroups && typeof p.teacherGroups === 'object' ? p.teacherGroups : d.teacherGroups,
         teacherBlocked: p.teacherBlocked && typeof p.teacherBlocked === 'object' ? p.teacherBlocked : d.teacherBlocked,
+        teacherUnregistered: p.teacherUnregistered && typeof p.teacherUnregistered === 'object' ? p.teacherUnregistered : d.teacherUnregistered,
         studentHistory: p.studentHistory && typeof p.studentHistory === 'object' ? p.studentHistory : d.studentHistory
       };
     }
@@ -134,16 +138,59 @@ for (const u of db.users) {
     migrated = true;
   }
 }
+if (!db.teacherUnregistered) {
+  db.teacherUnregistered = {};
+  migrated = true;
+}
 if (migrated || !fs.existsSync(DB_PATH)) saveDB();
 
-function purgeExpiredDeleted() {
+function purgeRetentionPolicies() {
   const now = Date.now();
-  const before = db.deleted.length;
+  let changed = false;
+
+  const beforeDeleted = db.deleted.length;
   db.deleted = db.deleted.filter(item => (now - (item.deletedAt || now)) < THIRTY_DAYS_MS);
-  if (db.deleted.length !== before) saveDB();
+  if (db.deleted.length !== beforeDeleted) changed = true;
+
+  // Unregistered students: permanently purged after 10 days
+  for (const tid of Object.keys(db.teacherUnregistered)) {
+    const list = db.teacherUnregistered[tid] || {};
+    for (const sid of Object.keys(list)) {
+      if (now - (list[sid].unregisteredAt || now) >= TEN_DAYS_MS) {
+        delete list[sid];
+        changed = true;
+      }
+    }
+  }
+
+  // Temporary students: data purged from teacher records after 5 days
+  for (const tid of Object.keys(db.teacherStudents)) {
+    const roster = db.teacherStudents[tid] || {};
+    for (const sid of Object.keys(roster)) {
+      const st = roster[sid];
+      if (!st.accountId && (now - (st.joinedAt || now) >= FIVE_DAYS_MS)) {
+        delete roster[sid];
+        changed = true;
+      }
+    }
+  }
+
+  for (const chId of Object.keys(db.results)) {
+    const res = db.results[chId];
+    if (res && Array.isArray(res.participants)) {
+      const origLen = res.participants.length;
+      res.participants = res.participants.filter(p => {
+        if (!p.accountId && (now - (res.finishedAt || now) >= FIVE_DAYS_MS)) return false;
+        return true;
+      });
+      if (res.participants.length !== origLen) changed = true;
+    }
+  }
+
+  if (changed) saveDB();
 }
-purgeExpiredDeleted();
-setInterval(purgeExpiredDeleted, 60 * 60 * 1000);
+purgeRetentionPolicies();
+setInterval(purgeRetentionPolicies, 30 * 60 * 1000);
 
 function genId(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`;
@@ -260,6 +307,12 @@ function recalculateStudentPoints(sid) {
 function removeTeacherFromStudent(teacherId, sid) {
   if (!teacherId || !sid) return;
   if (db.teacherStudents[teacherId] && db.teacherStudents[teacherId][sid]) {
+    const prev = db.teacherStudents[teacherId][sid];
+    if (!db.teacherUnregistered[teacherId]) db.teacherUnregistered[teacherId] = {};
+    db.teacherUnregistered[teacherId][sid] = {
+      ...prev,
+      unregisteredAt: Date.now()
+    };
     delete db.teacherStudents[teacherId][sid];
   }
   if (db.teacherGroups[teacherId]) {
@@ -754,6 +807,7 @@ app.delete('/api/auth/account', (req, res) => {
       delete db.teacherStudents[user.id];
       delete db.teacherGroups[user.id];
       delete db.teacherBlocked[user.id];
+      delete db.teacherUnregistered[user.id];
 
       for (const sId of affectedStudentIds) {
         if (db.studentHistory[sId]) {
@@ -1174,14 +1228,14 @@ app.post('/api/archived/:id/delete', (req, res) => {
 app.get('/api/deleted', (req, res) => {
   const user = requireTeacher(req, res);
   if (!user) return;
-  purgeExpiredDeleted();
+  purgeRetentionPolicies();
   res.json({ deleted: db.deleted.filter(c => c.ownerId === user.id) });
 });
 
 app.post('/api/deleted/:id/restore', (req, res) => {
   const user = requireTeacher(req, res);
   if (!user) return;
-  purgeExpiredDeleted();
+  purgeRetentionPolicies();
   const idx = db.deleted.findIndex(c => c.id === req.params.id && c.ownerId === user.id);
   if (idx === -1) return res.status(404).json({ error: 'Not found' });
   const [item] = db.deleted.splice(idx, 1);
@@ -1209,10 +1263,17 @@ app.delete('/api/deleted', (req, res) => {
 
 app.get('/api/notifications', (req, res) => {
   const sid = req.query.studentId ? String(req.query.studentId) : null;
-  if (sid) return res.json({ notifications: db.notifications.filter(n => Array.isArray(n.participantIds) && n.participantIds.includes(sid)) });
+  if (sid) {
+    return res.json({
+      notifications: db.notifications.filter(n => Array.isArray(n.participantIds) && n.participantIds.includes(sid))
+    });
+  }
   const user = getAuthUser(req);
   if (!user || user.role !== 'teacher') return res.json({ notifications: [] });
-  res.json({ notifications: db.notifications.filter(n => n.ownerId === user.id && n.type !== 'live_available') });
+  // Teachers do not receive notifications that they corrected a quiz
+  res.json({
+    notifications: db.notifications.filter(n => n.ownerId === user.id && n.type !== 'live_available' && n.type !== 'quiz_corrected')
+  });
 });
 
 app.post('/api/notifications/:id/read', (req, res) => {
@@ -1228,7 +1289,10 @@ app.post('/api/notifications/clear', (req, res) => {
     saveDB(); return res.json({ ok: true });
   }
   const user = getAuthUser(req);
-  if (user && user.role === 'teacher') { db.notifications = db.notifications.filter(n => n.ownerId !== user.id || n.type === 'live_available'); saveDB(); }
+  if (user && user.role === 'teacher') {
+    db.notifications = db.notifications.filter(n => n.ownerId !== user.id || n.type === 'live_available');
+    saveDB();
+  }
   res.json({ ok: true });
 });
 
@@ -1316,8 +1380,8 @@ app.post('/api/student/solo/:challengeId/submit', (req, res) => {
     const correctAnswers = Array.isArray(q.correct) ? q.correct : [q.correct];
     let isCorrect = false;
     if (q.isMultiple) {
-      const studentChoices = Array.isArray(studentAns) ? studentAns : (studentAns ? [studentAns] : []);
-      const sSet = new Set(studentChoices);
+      const studentPicks = Array.isArray(studentAns) ? studentAns : (studentAns ? [studentAns] : []);
+      const sSet = new Set(studentPicks);
       const cSet = new Set(correctAnswers);
       isCorrect = sSet.size === cSet.size && [...sSet].every(x => cSet.has(x));
     } else {
@@ -1465,9 +1529,10 @@ app.post('/api/quiz-results/:challengeId/correct', (req, res) => {
     histEntry.quizQuestions = p.quizQuestions;
   }
 
+  // Notify student ONLY (Teacher does NOT receive notification that they corrected a quiz)
   const notif = {
     id: genId('notif'),
-    ownerId: user.id,
+    ownerId: null,
     participantIds: [studentId],
     challengeId,
     challengeName: result.challengeName,
@@ -1481,8 +1546,10 @@ app.post('/api/quiz-results/:challengeId/correct', (req, res) => {
   saveDB();
 
   broadcastTeacher(user.id, 'roster_updated', {});
+
+  // Real-time instant notification broadcast to student socket
   wss.clients.forEach(c => {
-    if (c.readyState === 1 && c.meta && c.meta.role === 'student' && c.meta.studentId === studentId) {
+    if (c.readyState === 1 && c.meta && c.meta.role === 'student' && (c.meta.studentId === studentId || (p.accountId && c.meta.userId === p.accountId))) {
       sendWS(c, 'notifications_updated', db.notifications.filter(n => Array.isArray(n.participantIds) && n.participantIds.includes(studentId)));
       sendWS(c, 'new_notification_alert', { message: notif.message });
       sendWS(c, 'student_stats_updated', {});
@@ -1495,6 +1562,7 @@ app.post('/api/quiz-results/:challengeId/correct', (req, res) => {
 app.get('/api/teacher/roster', (req, res) => {
   const user = requireTeacher(req, res);
   if (!user) return;
+  purgeRetentionPolicies();
   const mode = req.query.type === 'quiz' ? 'quiz' : 'mcq';
   const students = Object.values(db.teacherStudents[user.id] || {}).map(s => ({
     ...s,
@@ -1746,13 +1814,14 @@ app.get('/api/history', (req, res) => {
   if (user && user.role === 'teacher' && req.query.role !== 'student') {
     const st = (db.teacherStudents[user.id] || {})[sid];
     const blk = (db.teacherBlocked[user.id] || {})[sid];
+    const unreg = (db.teacherUnregistered[user.id] || {})[sid];
     const list = (db.studentHistory[sid] || []).filter(h => h.ownerId === user.id && matches(h));
-    if (!st && !blk && list.length === 0) return res.status(404).json({ error: 'Student not found in your roster.' });
-    const accId = (st && st.accountId) || (blk && blk.accountId) || null;
+    if (!st && !blk && !unreg && list.length === 0) return res.status(404).json({ error: 'Student not found in your roster.' });
+    const accId = (st && st.accountId) || (blk && blk.accountId) || (unreg && unreg.accountId) || null;
     const studentUserObj = (accId && db.users.find(u => u.id === accId))
       || db.users.find(u => u.role === 'student' && Array.isArray(u.studentIds) && u.studentIds.includes(sid));
     const previousNames = (studentUserObj && Array.isArray(studentUserObj.nameHistory)) ? studentUserObj.nameHistory : [];
-    const name = (studentUserObj && studentUserObj.name) || (st && st.name) || (blk && blk.name) || 'Student';
+    const name = (studentUserObj && studentUserObj.name) || (st && st.name) || (blk && blk.name) || (unreg && unreg.name) || 'Student';
     return res.json({
       viewerRole: 'teacher', studentId: sid, studentName: name,
       totalPoints: st ? (st.points || 0) : 0,
@@ -1850,6 +1919,8 @@ function markStudentDisconnected(s, stId) {
   if (!s || !stId || !s.participants.has(stId)) return;
   const p = s.participants.get(stId);
   if (p.graceTimer) { clearTimeout(p.graceTimer); p.graceTimer = null; }
+  // If student already submitted quiz, never mark them as disconnected
+  if (s.challengeType === 'quiz' && p.quizSubmitted) return;
   if (p.disconnected) return;
   p.disconnected = true;
 
@@ -1861,27 +1932,10 @@ function markStudentDisconnected(s, stId) {
     ? `You disconnected from quiz: ${s.challengeName}. You can reconnect and continue.`
     : `You have disconnected from the challenge: ${s.challengeName} and cannot join again.`;
 
-  const notif = {
-    id: genId('notif'),
-    ownerId: s.ownerId,
-    participantIds: [stId],
-    challengeId: s.challengeId,
-    challengeName: s.challengeName,
-    type: 'disconnect_error',
-    message: errText,
-    createdAt: Date.now(),
-    read: false
-  };
-  db.notifications.unshift(notif);
-  if (db.notifications.length > 100) db.notifications = db.notifications.slice(0, 100);
-  saveDB();
-
   broadcastSessionHosts(s.sessionId, 'error_msg', { message: errText });
-  broadcastTeacher(s.ownerId, 'notifications_updated', db.notifications.filter(n => n.ownerId === s.ownerId && n.type !== 'live_available'));
   wss.clients.forEach(c => {
     if (c.readyState === 1 && c.meta && c.meta.role === 'student' && c.meta.studentId === stId) {
       if (c.meta.sessionId === s.sessionId) c.meta.sessionId = null;
-      sendWS(c, 'notifications_updated', db.notifications.filter(n => Array.isArray(n.participantIds) && n.participantIds.includes(stId)));
       sendWS(c, 'disconnected_from_challenge', { challengeName: s.challengeName, message: studentErrText });
       sendWS(c, 'student_state', { active: false });
     }
@@ -2226,7 +2280,7 @@ function finishLiveSession(s) {
   s.status = 'finished';
   broadcastSessionHosts(s.sessionId, 'game_finished', finalPayload);
   broadcastSessionStudents(s.sessionId, 'game_finished', finalPayload);
-  broadcastTeacher(s.ownerId, 'notifications_updated', db.notifications.filter(n => n.ownerId === s.ownerId && n.type !== 'live_available'));
+  broadcastTeacher(s.ownerId, 'notifications_updated', db.notifications.filter(n => n.ownerId === s.ownerId && n.type !== 'live_available' && n.type !== 'quiz_corrected'));
   wss.clients.forEach(c => {
     if (c.readyState === 1 && c.meta && c.meta.role === 'student') {
       if (participantIds.includes(c.meta.studentId)) {
@@ -2426,7 +2480,7 @@ wss.on('connection', (ws, req) => {
         if (s.status !== 'finished' && s.participants.has(ws.meta.studentId)) {
           const p = s.participants.get(ws.meta.studentId);
           if (p.graceTimer) { clearTimeout(p.graceTimer); p.graceTimer = null; }
-          if (!p.disconnected || s.status === 'lobby') {
+          if (!p.disconnected || s.status === 'lobby' || s.challengeType === 'quiz') {
             ws.meta.sessionId = s.sessionId;
             sendWS(ws, 'student_state', buildStudentState(s, ws.meta.studentId));
           }
@@ -2531,23 +2585,7 @@ wss.on('connection', (ws, req) => {
       ws.meta.sessionId = null;
 
       const alertMsg = `Potential LLM (AI) use by ${p.name}`;
-      const notif = {
-        id: genId('notif'),
-        ownerId: s.ownerId,
-        participantIds: [],
-        challengeId: s.challengeId,
-        challengeName: s.challengeName,
-        type: 'llm_alert',
-        message: alertMsg,
-        createdAt: Date.now(),
-        read: false
-      };
-      db.notifications.unshift(notif);
-      if (db.notifications.length > 100) db.notifications = db.notifications.slice(0, 100);
-      saveDB();
-
       broadcastSessionHosts(s.sessionId, 'error_msg', { message: alertMsg });
-      broadcastTeacher(s.ownerId, 'notifications_updated', db.notifications.filter(n => n.ownerId === s.ownerId && n.type !== 'live_available'));
       broadcastTeacher(s.ownerId, 'new_notification_alert', { message: alertMsg, isError: true });
 
       sendWS(ws, 'disconnected_from_challenge', {
