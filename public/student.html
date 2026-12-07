@@ -6,7 +6,7 @@
   <title>Challenges &mdash; Student</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=20" />
+  <link rel="stylesheet" href="/css/style.css?v=22" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -24,7 +24,7 @@
           <span id="notifBadge" class="notif-badge">0</span>
         </button>
         <a href="/settings?role=student" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
         <div id="notifDropdown" class="notif-dropdown">
           <div class="notif-header">
@@ -63,6 +63,7 @@
           <div style="margin-bottom:1.25rem;display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
             <a href="/leaderboard?role=student" class="btn btn-secondary btn-sm">View Leaderboard</a>
             <a href="/history?role=student" class="btn btn-secondary btn-sm">History</a>
+            <a href="/results" class="btn btn-secondary btn-sm">Quiz Results</a>
           </div>
 
           <div class="panel-card" style="margin-bottom:1.4rem;text-align:left;padding:1rem 1.15rem;">
@@ -95,9 +96,6 @@
           <label class="field-label" for="publicCodeInput">Enter 6-digit Public Game Code</label>
           <input id="publicCodeInput" type="text" inputmode="numeric" maxlength="6" class="input-box" placeholder="Enter 6-digit code" style="text-align:center;font-weight:700;letter-spacing:0.16em;margin-bottom:0.9rem;" />
           <button id="joinPublicOnlyBtn" type="button" class="btn btn-primary btn-lg" style="width:100%;" disabled>Join challenge (public code only)</button>
-          <p style="margin:0.9rem 0 0;font-size:0.82rem;color:var(--text-muted);">
-            Temporary accounts cannot connect to teachers. <a href="/auth?role=student&mode=login" style="color:var(--text);font-weight:700;">Sign in with email</a> to connect with teachers and track points per class.
-          </p>
         </div>
       </div>
     </section>
@@ -110,7 +108,6 @@
     <div class="double-sub-anim">Double Points Question</div>
   </div>
 
-  <!-- Floating Chat Panel for Student -->
   <div id="studentChatPanel" class="floating-chat-panel">
     <div class="chat-panel-header">
       <div class="chat-teacher-frame">
@@ -173,7 +170,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=20"></script>
+  <script src="/js/common.js?v=22"></script>
   <script>
     initDisplayControls();
 
@@ -207,6 +204,7 @@
     let lastMascotBreakdownKey = '';
     let lastMascotFinishKey = '';
     let soloQuestionStartMs = 0;
+    let quizAutosaveInterval = null;
     const studentChatMessages = [];
     let unreadChatCount = 0;
 
@@ -245,6 +243,13 @@
 
     let chatFooterBtn = null;
     let chatUnreadBadge = null;
+
+    function formatTimeRemaining(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
 
     function pickRandom(arr) {
       return arr[Math.floor(Math.random() * arr.length)];
@@ -367,7 +372,7 @@
 
     function sendStudentChat() {
       const txt = stChatInput.value.trim().slice(0, 350);
-      if (!txt || !studentState || !studentState.canChat || studentState.status === 'question' || studentState.status === 'double_anim') return;
+      if (!txt || !studentState || !studentState.canChat) return;
       sock.send('chat_message', { senderName: studentName || 'Student', text: txt });
       stChatInput.value = '';
       stChatInput.style.height = 'auto';
@@ -448,7 +453,6 @@
       renderHomeStatus();
     });
 
-    // Add Teacher Modal Wiring
     document.getElementById('addTeacherBtn').addEventListener('click', () => {
       if (!isSignedInStudent) return;
       extraTeacherCodeInput.value = '';
@@ -485,6 +489,7 @@
     });
 
     function exitStudentSession() {
+      if (quizAutosaveInterval) { clearInterval(quizAutosaveInterval); quizAutosaveInterval = null; }
       if (soloSession) {
         soloSession = null;
         history.replaceState(null, '', '/student');
@@ -522,7 +527,6 @@
       }
     });
 
-    // Solo Restart / Practice Runner
     async function startSoloPractice(chId) {
       const res = await fetch(`/api/student/solo/${encodeURIComponent(chId)}`);
       if (!res.ok) { showToast('Could not load solo session.', true); return; }
@@ -531,6 +535,7 @@
         challengeId: data.challengeId,
         challengeName: data.challengeName,
         challengeType: data.challengeType,
+        quizDuration: data.quizDuration || 900,
         teacherName: data.teacherName,
         questions: data.questions,
         currentIndex: 0,
@@ -541,6 +546,14 @@
     }
 
     if (soloChallengeId) startSoloPractice(soloChallengeId);
+
+    function collectCurrentLiveQuizAnswers() {
+      const map = {};
+      document.querySelectorAll('.live-quiz-textarea').forEach(tx => {
+        map[tx.dataset.qid] = tx.value;
+      });
+      return map;
+    }
 
     function renderSoloView() {
       studentExitBtn.style.display = 'inline-flex';
@@ -635,7 +648,7 @@
           const res = await fetch(`/api/student/solo/${encodeURIComponent(soloSession.challengeId)}/submit`, {
             method: 'POST',
             headers: authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ studentId, studentName, answers: soloSession.answers })
+            body: JSON.stringify({ studentId, answers: soloSession.answers })
           });
           const d = await res.json();
           soloSession = null;
@@ -680,8 +693,9 @@
       stChatStatus.className = isTeacherAway ? 'status-inactive' : 'status-active';
 
       const isVerified = Boolean(studentState.canChat);
+      const isQuiz = studentState.challengeType === 'quiz';
       const isQuestionPhase = studentState.status === 'question' || studentState.status === 'double_anim';
-      const canChat = isVerified && !isQuestionPhase;
+      const canChat = isVerified && (isQuiz || !isQuestionPhase);
 
       if (!canChat) studentChatPanel.classList.remove('open');
       if (cBtn) {
@@ -720,7 +734,7 @@
         const t = Math.min(1, (now - start) / duration);
         const eased = 1 - Math.pow(1 - t, 3);
         for (const item of els) {
-          item.el.textContent = `${Math.round(item.from + (item.to - item.from) * eased)} ${studentState && studentState.challengeType === 'quiz' ? 'marks' : 'pts'}`;
+          item.el.textContent = `${Math.round(item.from + (item.to - item.from) * eased)} pts`;
         }
         if (t < 1) requestAnimationFrame(frame);
       }
@@ -729,6 +743,8 @@
 
     function renderStudentGame() {
       const emojis = { 1: String.fromCodePoint(0x1F947), 2: String.fromCodePoint(0x1F948), 3: String.fromCodePoint(0x1F949) };
+
+      if (quizAutosaveInterval) { clearInterval(quizAutosaveInterval); quizAutosaveInterval = null; }
 
       if (soloSession) {
         updateChatState();
@@ -754,14 +770,18 @@
           mascotRemarkForEnd(corrCnt, finishedState.totalQuestions);
         }
 
-        const unit = isQuizFin ? 'marks' : 'pts';
         gameView.innerHTML = `
           <div style="text-align:center;">
-            <span class="badge">${finishedState.isSolo ? 'Solo Practice Complete' : 'Challenge Finished'}</span>
+            <span class="badge">${isQuizFin ? 'Quiz Submitted' : (finishedState.isSolo ? 'Solo Practice Complete' : 'Challenge Finished')}</span>
             <h2 style="margin:0.75rem 0 0.4rem;">${escapeHtml(finishedState.challengeName)}</h2>
-            ${finishedState.isSolo ? `<p style="font-weight:800;font-size:1.3rem;">${finishedState.totalScore} ${unit} (${finishedState.correctCount}/${finishedState.totalQuestions})</p>` : '<p style="color:var(--text-secondary);">Top 5 Final Standings</p>'}
+            ${isQuizFin ? `
+              <p style="color:var(--text-secondary);font-size:0.92rem;margin-top:0.4rem;">
+                Your quiz has been submitted to your teacher for manual correction.<br>
+                Status: <strong>Not corrected</strong>. You will receive an alert once your teacher grades it!
+              </p>
+            ` : (finishedState.isSolo ? `<p style="font-weight:800;font-size:1.3rem;">${finishedState.totalScore} pts (${finishedState.correctCount}/${finishedState.totalQuestions})</p>` : '<p style="color:var(--text-secondary);">Top 5 Final Standings</p>')}
           </div>
-          ${finishedState.isSolo ? '' : `
+          ${isQuizFin || finishedState.isSolo ? '' : `
             <div class="leaderboard-list">
               ${(finishedState.top5 || []).map(p => `
                 <div class="lb-row rank-${p.rank}">
@@ -769,13 +789,13 @@
                     <span class="lb-rank">${p.disconnected ? '&mdash;' : (emojis[p.rank] || `#${p.rank}`)}</span>
                     <span class="lb-name">${escapeHtml(p.name)}</span>
                   </div>
-                  <span class="lb-points">${p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.points} ${unit}`}</span>
+                  <span class="lb-points">${p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.points} pts`}</span>
                 </div>
               `).join('')}
             </div>
           `}
           <div style="display:flex;justify-content:center;gap:0.65rem;flex-wrap:wrap;margin-top:1.25rem;">
-            ${finishedState.isSolo ? '' : `<a href="/results?id=${encodeURIComponent(finishedState.challengeId)}&studentId=${encodeURIComponent(studentId)}" class="btn btn-secondary">Check My Results</a>`}
+            ${isQuizFin ? '<a href="/results" class="btn btn-secondary">My Quiz Results</a>' : (finishedState.isSolo ? '' : `<a href="/results?id=${encodeURIComponent(finishedState.challengeId)}&studentId=${encodeURIComponent(studentId)}" class="btn btn-secondary">Check My Results</a>`)}
             <a href="/history?role=student" class="btn btn-secondary">View History</a>
             <button id="backToHomeBtn" type="button" class="btn btn-primary">Return Home</button>
           </div>
@@ -824,36 +844,79 @@
       }
 
       if (studentState.status === 'question' || studentState.status === 'double_anim') {
-        const q = studentState.question;
-        const answered = Boolean(studentState.myAnswer);
-
         if (isQuiz) {
+          const qList = studentState.questions || [];
+          const savedAnswers = studentState.savedQuizAnswers || {};
+          const isSubmitted = Boolean(studentState.quizSubmitted);
+
           gameView.innerHTML = `
             <div class="question-stage-header">
-              <span class="badge badge-quiz">Quiz Q${studentState.questionIndex + 1}/${studentState.totalQuestions}</span>
-              <div id="studentTimer" class="timer-ring">${studentState.timeLeft}</div>
+              <div>
+                <span class="badge badge-quiz">Full Quiz</span>
+                <span class="badge" style="margin-left:0.4rem;">${qList.length} Questions</span>
+              </div>
+              <div id="studentTimer" class="timer-ring">${formatTimeRemaining(studentState.timeLeft)}</div>
             </div>
-            <div class="live-question-text" style="font-size:${getDynamicFontSize(q.text, 'question')};">${escapeHtml(q.text)}</div>
-            ${answered ? `
-              <div class="panel-card" style="text-align:center;">
-                <h3 style="margin:0 0 0.4rem;">Answer Submitted</h3>
-                <p style="color:var(--text-muted);margin:0;">Waiting for evaluation...</p>
+            <div style="margin:0.5rem 0 1rem;text-align:left;">
+              <h2 style="margin:0 0 0.35rem;">${escapeHtml(studentState.challengeName)}</h2>
+              <span style="font-size:0.8rem;color:var(--text-muted);">
+                ${isSubmitted ? 'Quiz submitted and locked in. Waiting for session to conclude.' : 'Answers autosave every 10 seconds. You can reconnect if you switch apps. Submit when ready.'}
+              </span>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:1rem;text-align:left;">
+              ${qList.map((q, idx) => `
+                <div class="panel-card" style="padding:1rem;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+                    <strong>Question ${idx + 1}</strong>
+                    <span class="badge badge-quiz">${q.maxMarks} Mark${q.maxMarks === 1 ? '' : 's'}</span>
+                  </div>
+                  <div style="font-size:0.96rem;font-weight:700;margin-bottom:0.65rem;word-break:break-word;">${escapeHtml(q.text)}</div>
+                  <textarea rows="4" class="input-box live-quiz-textarea" data-qid="${escapeHtml(q.id)}" ${isSubmitted ? 'readonly' : ''} placeholder="Type your answer here...">${escapeHtml(savedAnswers[q.id] || '')}</textarea>
+                </div>
+              `).join('')}
+            </div>
+
+            ${isSubmitted ? `
+              <div class="panel-card" style="text-align:center;margin-top:1.25rem;">
+                <h3 style="margin:0 0 0.35rem;">Quiz Submitted &#10003;</h3>
+                <span style="font-size:0.84rem;color:var(--text-muted);">Waiting for your teacher to conclude the session.</span>
               </div>
             ` : `
-              <textarea id="liveWrittenAnswer" rows="4" class="input-box" placeholder="Type your answer..."></textarea>
-              <button id="submitWrittenBtn" type="button" class="btn btn-primary" style="width:100%;margin-top:1rem;">Submit Answer</button>
+              <div style="margin-top:1.25rem;">
+                <button id="submitLiveQuizBtn" type="button" class="btn btn-primary btn-lg" style="width:100%;">Submit Quiz</button>
+              </div>
             `}
           `;
-          if (!answered) {
-            document.getElementById('submitWrittenBtn').addEventListener('click', () => {
-              const val = document.getElementById('liveWrittenAnswer').value.trim();
-              if (val) sock.send('student_answer', { studentId, choice: val });
-              else showToast('Please write an answer first.', true);
+
+          if (!isSubmitted) {
+            document.querySelectorAll('.live-quiz-textarea').forEach(tx => {
+              tx.addEventListener('paste', e => {
+                const pasteData = (e.clipboardData || window.clipboardData).getData('text') || '';
+                if (pasteData.length > 60) {
+                  e.preventDefault();
+                  tx.value = '';
+                  sock.send('quiz_paste_flag', { studentId });
+                }
+              });
+            });
+
+            quizAutosaveInterval = setInterval(() => {
+              const answers = collectCurrentLiveQuizAnswers();
+              sock.send('quiz_autosave', { studentId, answers });
+            }, 10000);
+
+            document.getElementById('submitLiveQuizBtn').addEventListener('click', () => {
+              const answers = collectCurrentLiveQuizAnswers();
+              sock.send('quiz_submit', { studentId, answers });
+              if (quizAutosaveInterval) { clearInterval(quizAutosaveInterval); quizAutosaveInterval = null; }
             });
           }
           return;
         }
 
+        const q = studentState.question;
+        const answered = Boolean(studentState.myAnswer);
         const isMulti = Boolean(q.isMultiple);
         const activeChoices = ['A', 'B', 'C', 'D'].filter(k => q.choices && q.choices[k] && q.choices[k].trim() !== '');
 
@@ -917,7 +980,6 @@
       if (studentState.status === 'breakdown') {
         const res = studentState.myRoundResult;
         const me = studentState.me;
-        const unit = isQuiz ? 'marks' : 'pts';
         const bdKey = `${studentState.sessionId}_q${studentState.questionIndex}`;
         if (!isQuiz && lastMascotBreakdownKey !== bdKey) {
           lastMascotBreakdownKey = bdKey;
@@ -927,9 +989,9 @@
         gameView.innerHTML = `
           <div style="text-align:center;padding:1.6rem 0.65rem;">
             <span class="badge">${res.isCorrect ? 'Correct!' : (res.choice ? 'Incorrect' : 'Time Up')}</span>
-            <h2 style="margin:0.9rem 0 0.4rem;">+${res.earned || 0} ${unit}</h2>
-            <p style="color:var(--text-secondary);">Correct / Model Answer: <strong>${escapeHtml(studentState.correctChoice || '')}</strong></p>
-            ${me ? `<p style="margin-top:0.9rem;font-weight:700;">Total: ${me.points} ${unit} &bull; Rank #${me.rank}</p>` : ''}
+            <h2 style="margin:0.9rem 0 0.4rem;">+${res.earned || 0} pts</h2>
+            <p style="color:var(--text-secondary);">Correct Answer: <strong>${escapeHtml(studentState.correctChoice || '')}</strong></p>
+            ${me ? `<p style="margin-top:0.9rem;font-weight:700;">Total: ${me.points} pts &bull; Rank #${me.rank}</p>` : ''}
             <p id="studentWaitNote" style="margin-top:1rem;font-size:0.84rem;color:var(--text-muted);">${escapeHtml(getWaitMessage('Waiting for host to reveal leaderboard...'))}</p>
           </div>
         `;
@@ -939,13 +1001,12 @@
       if (studentState.status === 'leaderboard') {
         const lb = studentState.leaderboard;
         const me = studentState.me;
-        const unit = isQuiz ? 'marks' : 'pts';
         const lbKey = `${studentState.questionIndex}_${lb.top5.map(x => `${x.id}:${x.points}:${x.disconnected ? 1 : 0}`).join(',')}`;
 
         gameView.innerHTML = `
           <div class="question-stage-header">
             <h2 style="margin:0;">Top 5 Leaderboard</h2>
-            ${me ? `<span class="badge">You: #${me.rank} &bull; ${me.points} ${unit}</span>` : ''}
+            ${me ? `<span class="badge">You: #${me.rank} &bull; ${me.points} pts</span>` : ''}
           </div>
           <div class="leaderboard-list">
             ${lb.top5.map((p, idx) => `
@@ -954,7 +1015,7 @@
                   <span class="lb-rank">${p.disconnected ? '&mdash;' : (emojis[p.rank] || `#${p.rank}`)}</span>
                   <span class="lb-name">${escapeHtml(p.name)} ${p.id === studentId ? '(You)' : ''}</span>
                 </div>
-                <span id="st_lb_pts_${idx}" class="lb-points">${p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.prevPoints} ${unit}`}</span>
+                <span id="st_lb_pts_${idx}" class="lb-points">${p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.prevPoints} pts`}</span>
               </div>
             `).join('')}
           </div>
@@ -967,7 +1028,7 @@
         } else {
           lb.top5.forEach((p, i) => {
             const el = document.getElementById(`st_lb_pts_${i}`);
-            if (el) el.innerHTML = p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.points} ${unit}`;
+            if (el) el.innerHTML = p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.points} pts`;
           });
         }
       }
@@ -980,7 +1041,6 @@
 
       signedInSection.style.display = isSignedInStudent ? 'block' : 'none';
       usernameOnlySection.style.display = isSignedInStudent ? 'none' : 'block';
-      syncCodeButtons();
 
       if (!isSignedInStudent) return;
 
@@ -1010,10 +1070,11 @@
       } else {
         joinContainer.innerHTML = openChallenges.map(s => {
           const isLobby = s.status === 'lobby';
-          const tag = s.challengeType === 'quiz' ? 'Quiz' : 'MCQ';
+          const isQuiz = s.challengeType === 'quiz';
+          const canClick = isLobby || isQuiz;
           return `
-            <button type="button" class="btn btn-primary btn-lg join-session-btn" data-sid="${escapeHtml(s.sessionId)}" ${!isLobby ? 'disabled' : ''}>
-              ${isLobby ? `Join ${tag} &mdash; ${escapeHtml(s.teacherName)}` : `In progress &mdash; ${escapeHtml(s.teacherName)}`}
+            <button type="button" class="btn btn-primary btn-lg join-session-btn" data-sid="${escapeHtml(s.sessionId)}" ${!canClick ? 'disabled' : ''}>
+              ${isQuiz ? `Join Quiz &mdash; ${escapeHtml(s.teacherName)}` : (isLobby ? `Join Challenge &mdash; ${escapeHtml(s.teacherName)}` : `In progress &mdash; ${escapeHtml(s.teacherName)}`)}
             </button>
           `;
         }).join('');
@@ -1080,7 +1141,9 @@
         } else if (type === 'tick') {
           if (studentState) studentState.timeLeft = payload.timeLeft;
           const timerEl = document.getElementById('studentTimer');
-          if (timerEl) timerEl.textContent = payload.timeLeft;
+          if (timerEl) {
+            timerEl.textContent = studentState && studentState.challengeType === 'quiz' ? formatTimeRemaining(payload.timeLeft) : payload.timeLeft;
+          }
         } else if (type === 'autopilot_tick') {
           if (studentState) {
             studentState.hostAway = Boolean(payload.hostAway);
@@ -1090,6 +1153,7 @@
           if (noteEl) noteEl.textContent = getWaitMessage('Waiting for host...');
           updateChatState();
         } else if (type === 'disconnected_from_challenge') {
+          if (quizAutosaveInterval) { clearInterval(quizAutosaveInterval); quizAutosaveInterval = null; }
           doubleOverlay.classList.remove('active');
           studentState = null;
           finishedState = null;
@@ -1115,6 +1179,7 @@
           const msg = studentChatMessages.find(m => m.msgId === payload.msgId);
           if (msg) { msg.delivered = true; renderStudentChatMessages(); }
         } else if (type === 'game_cancelled') {
+          if (quizAutosaveInterval) { clearInterval(quizAutosaveInterval); quizAutosaveInterval = null; }
           doubleOverlay.classList.remove('active');
           studentState = null;
           finishedState = null;
@@ -1124,6 +1189,7 @@
           renderStudentGame();
           showToast('Challenge ended by host.');
         } else if (type === 'game_finished') {
+          if (quizAutosaveInterval) { clearInterval(quizAutosaveInterval); quizAutosaveInterval = null; }
           if (studentState && studentState.joined) finishedState = payload;
           studentState = null;
           refreshStudentState();

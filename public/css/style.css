@@ -157,6 +157,23 @@ button, input, select, textarea { font-family: inherit; touch-action: manipulati
 @media (max-width: 960px) { .workspace-layout { flex-direction: column; } .roster-sidebar, .roster-sidebar.minimized { width: 100%; } }
 
 .sub-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0.75rem; margin-bottom: 1rem; width: 100%; }
+.sub-toolbar-split { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; margin-bottom: 1rem; }
+.sub-toolbar-split .nav-pills { flex: 1; max-width: none; }
+.standalone-pill-btn {
+  padding: 0.6rem 1.35rem; border-radius: var(--radius-pill); background: var(--surface);
+  border: 1px solid var(--border); color: var(--text-secondary); font-size: 0.86rem;
+  font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.14s var(--ease);
+}
+.standalone-pill-btn:hover { color: var(--text); border-color: var(--border-strong); }
+.standalone-pill-btn:active { transform: scale(0.95); }
+.standalone-pill-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+@media (max-width: 560px) {
+  .sub-toolbar-split { flex-direction: column; align-items: stretch; gap: 0.5rem; }
+  .standalone-pill-btn { text-align: center; }
+}
+
 .nav-pills {
   position: relative; display: inline-flex; flex-wrap: nowrap; align-items: center;
   background: var(--surface); border: 1px solid var(--border); padding: 0.25rem;
@@ -169,15 +186,19 @@ button, input, select, textarea { font-family: inherit; touch-action: manipulati
   width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.2rem;
   overflow: hidden; padding: 0.25rem;
 }
+.nav-pills.nav-pills-split {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.2rem;
+  overflow: hidden; padding: 0.25rem; width: 100%;
+}
 .nav-pills.nav-pills-full.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .nav-pills.nav-pills-full.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.nav-pills.nav-pills-full .nav-pill {
+.nav-pills.nav-pills-full .nav-pill, .nav-pills.nav-pills-split .nav-pill {
   flex: none; text-align: center; padding: 0.48rem 0.25rem;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-size: clamp(0.74rem, 1.8vw, 0.86rem); width: 100%;
 }
 @media (max-width: 480px) {
-  .nav-pills.nav-pills-full .nav-pill { padding: 0.44rem 0.15rem; font-size: 0.72rem; }
+  .nav-pills.nav-pills-full .nav-pill, .nav-pills.nav-pills-split .nav-pill { padding: 0.44rem 0.15rem; font-size: 0.72rem; }
 }
 
 .nav-glide-indicator {
@@ -252,6 +273,7 @@ button, input, select, textarea { font-family: inherit; touch-action: manipulati
 .badge-live { background: var(--live-green-bg); color: var(--live-green); border-color: rgba(22, 163, 74, 0.35); }
 .badge-live::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--live-green); animation: pulseDot 1.4s infinite; }
 .badge-quiz { background: rgba(99, 102, 241, 0.12); color: #6366f1; border-color: rgba(99, 102, 241, 0.35); }
+.badge-red { background: rgba(239, 68, 68, 0.12); color: #ef4444; border-color: rgba(239, 68, 68, 0.35); }
 .game-menu-btn { width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--text-secondary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background-color 0.15s ease, color 0.15s ease, transform 0.14s var(--ease); }
 .game-menu-btn:hover { background: var(--bg); color: var(--text); }
 .game-menu-btn:active { transform: scale(0.9); }
@@ -362,6 +384,24 @@ button, input, select, textarea { font-family: inherit; touch-action: manipulati
 .status-active { color: #16a34a !important; font-weight: 800; }
 .status-inactive { color: #ef4444 !important; font-weight: 800; }
 
+.quiz-q-card {
+  padding: 1rem 1.1rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.quiz-q-card.is-incorrect {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.06);
+}
+.quiz-q-card.is-correct {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.06);
+}
+
 .choices-builder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.65rem; margin-top: 0.75rem; }
 .choice-input-wrap { display: flex; align-items: center; gap: 0.5rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem 0.65rem; }
 .choice-input-wrap.is-correct { border-color: var(--text); background: var(--surface); }
@@ -408,7 +448,7 @@ button, input, select, textarea { font-family: inherit; touch-action: manipulati
 .participants-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
 .participant-chip { padding: 0.5rem 0.9rem; border-radius: var(--radius-pill); background: var(--bg); border: 1px solid var(--border); font-weight: 600; font-size: 0.88rem; }
 .question-stage-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1.15rem; flex-wrap: wrap; }
-.timer-ring { min-width: 3.6rem; height: 3.6rem; border-radius: 50%; background: var(--accent); color: var(--accent-text); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.timer-ring { min-width: 3.6rem; padding: 0 0.75rem; height: 3.6rem; border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-text); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .live-question-text { font-weight: 800; letter-spacing: -0.02em; text-align: center; margin: 1rem 0 1.65rem; line-height: 1.25; word-break: break-word; }
 .live-choices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.75rem; }
 .live-choice-btn { display: flex; align-items: center; gap: 0.75rem; padding: 1.15rem 1.25rem; border-radius: var(--radius-md); border: 1.5px solid var(--border-strong); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; font-weight: 700; transition: transform 0.16s var(--ease), border-color 0.16s ease, background-color 0.16s ease; }
@@ -521,7 +561,6 @@ html.low-end .badge-live::before { animation: none; }
   .btn-secondary:hover:not(:disabled), .oauth-btn:hover { background: var(--surface-2); border-color: var(--border); }
 }
 
-/* --- Mascot Styles (Only visible during active MCQ Challenges) --- */
 .mascot-container {
   position: fixed;
   bottom: 5.2rem;
@@ -592,7 +631,6 @@ html.low-end .badge-live::before { animation: none; }
   cursor: pointer;
 }
 
-/* --- Floating In-Game Chat --- */
 .floating-chat-panel {
   position: fixed;
   bottom: 4.8rem;

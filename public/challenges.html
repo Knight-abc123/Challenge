@@ -6,7 +6,9 @@
   <title>Challenges</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=20" />
+  <link rel="stylesheet" href="/css/style.css?v=21" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -23,7 +25,7 @@
           <span id="notifBadge" class="notif-badge">0</span>
         </button>
         <a href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
         <div id="notifDropdown" class="notif-dropdown">
           <div class="notif-header">
@@ -37,13 +39,13 @@
   </header>
 
   <main class="main-container">
-    <div class="sub-toolbar">
-      <nav id="mainNavPills" class="nav-pills nav-pills-full">
+    <div class="sub-toolbar-split">
+      <nav id="mainNavPills" class="nav-pills nav-pills-split">
         <button type="button" class="nav-pill active" data-tab="challenges">All Challenges</button>
         <button type="button" class="nav-pill" data-tab="archived">Archived</button>
         <button type="button" class="nav-pill" data-tab="deleted">Deleted</button>
-        <button type="button" class="nav-pill" data-tab="leaderboard">Leaderboard</button>
       </nav>
+      <button type="button" id="leaderboardPillBtn" class="standalone-pill-btn">Leaderboard</button>
     </div>
 
     <div id="deletedWarningBanner" class="warning-banner" style="display:none;">
@@ -156,7 +158,6 @@
     </div>
   </footer>
 
-  <!-- Modal: Choose Between MCQ Challenge, Full Quiz, or Import -->
   <div id="createChoiceModal" class="modal-backdrop">
     <div class="modal-card" style="max-width:min(28rem,94vw);text-align:center;">
       <h2 class="modal-title">Create Challenge</h2>
@@ -168,7 +169,7 @@
         </a>
         <a href="/editor?type=quiz" class="role-choice-btn" style="padding:1.15rem;text-decoration:none;">
           <span class="role-choice-title">Create Full Quiz</span>
-          <span class="role-choice-sub">Written questions with model answers &amp; automated mark evaluation</span>
+          <span class="role-choice-sub">Written questions, model answers &amp; whole-quiz timer</span>
         </a>
         <button id="openImportModalBtn" type="button" class="btn btn-secondary" style="margin-top:0.4rem;">
           Import Challenge (.json, .txt, Word, PDF)
@@ -181,7 +182,6 @@
     </div>
   </div>
 
-  <!-- Rename Challenge Modal -->
   <div id="renameChallengeModal" class="modal-backdrop">
     <div class="modal-card" style="max-width:min(26rem,94vw);">
       <h2 class="modal-title">Rename Challenge</h2>
@@ -246,7 +246,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=20"></script>
+  <script src="/js/common.js?v=21"></script>
   <script>
     const pathPart = location.pathname.replace(/\/+$/, '').slice(1);
     const urlTab = new URLSearchParams(location.search).get('tab');
@@ -263,6 +263,7 @@
     let renamingChallengeId = null;
 
     const mainNavPills = document.getElementById('mainNavPills');
+    const leaderboardPillBtn = document.getElementById('leaderboardPillBtn');
     const mainContentArea = document.getElementById('mainContentArea');
     const sectionCountTitle = document.getElementById('sectionCountTitle');
     const sortSelect = document.getElementById('sortSelect');
@@ -398,13 +399,16 @@
           format: 'challenges-v2',
           name: ch.name || 'Challenge',
           challengeType: ch.challengeType || 'mcq',
+          quizDuration: ch.quizDuration || 900,
           questions: Array.isArray(ch.questions) ? ch.questions : []
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         downloadFileBlob(blob, `${safeName}.json`);
         showToast('Exported as .json');
       } else if (format === 'txt') {
-        let txt = `Challenge: ${ch.name}\nType: ${(ch.challengeType || 'mcq').toUpperCase()}\n\n`;
+        let txt = `Challenge: ${ch.name}\nType: ${(ch.challengeType || 'mcq').toUpperCase()}\n`;
+        if (ch.challengeType === 'quiz') txt += `Duration: ${ch.quizDuration || 900} seconds\n`;
+        txt += `\n`;
         (ch.questions || []).forEach((q, i) => {
           txt += `${i + 1}. ${q.text}\n`;
           if (ch.challengeType === 'quiz') {
@@ -435,7 +439,6 @@
       setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 400);
     }
 
-    // Server-backed File Importer (.json, .txt, .docx, .doc, .pdf)
     document.getElementById('cancelCreateChoiceBtn').addEventListener('click', () => createChoiceModal.classList.remove('open'));
     createChoiceModal.addEventListener('click', e => { if (e.target === createChoiceModal) createChoiceModal.classList.remove('open'); });
     openImportModalBtn.addEventListener('click', () => {
@@ -453,6 +456,25 @@
       return btoa(binary);
     }
 
+    async function ocrPdfFallback(arrayBuf) {
+      if (!window.pdfjsLib || !window.Tesseract) throw new Error('OCR libraries unavailable.');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
+      let text = '';
+      const numPages = Math.min(pdf.numPages, 10);
+      for (let p = 1; p <= numPages; p++) {
+        const page = await pdf.getPage(p);
+        const viewport = page.getViewport({ scale: 1.5 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        const res = await Tesseract.recognize(canvas, 'eng');
+        text += '\n' + (res.data.text || '');
+      }
+      return text;
+    }
+
     importUnifiedInput.addEventListener('change', async () => {
       const file = importUnifiedInput.files && importUnifiedInput.files[0];
       if (!file) return;
@@ -461,12 +483,22 @@
       try {
         const buf = await file.arrayBuffer();
         const dataBase64 = arrayBufferToBase64(buf);
-        const res = await fetch('/api/challenges/parse-import', {
+        let res = await fetch('/api/challenges/parse-import', {
           method: 'POST',
           headers: authHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ filename: file.name, dataBase64 })
         });
-        const d = await res.json();
+        let d = await res.json();
+        if (d.needsOcr) {
+          openImportModalBtn.textContent = 'Running OCR on scanned pages...';
+          const ocrText = await ocrPdfFallback(buf);
+          res = await fetch('/api/challenges/parse-import', {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ filename: file.name, ocrText })
+          });
+          d = await res.json();
+        }
         if (!res.ok) {
           showToast(d.error || 'Could not parse file.', true);
           return;
@@ -475,7 +507,7 @@
         createChoiceModal.classList.remove('open');
         window.location.href = `/editor?imported=1&type=${encodeURIComponent(d.challengeType || 'mcq')}`;
       } catch (err) {
-        showToast('Failed to read or upload file.', true);
+        showToast('Failed to parse file: ' + err.message, true);
       } finally {
         openImportModalBtn.disabled = false;
         openImportModalBtn.textContent = 'Import Challenge (.json, .txt, Word, PDF)';
@@ -635,7 +667,32 @@
       document.getElementById('groupStudentsChecklist').innerHTML = rosterStudents.length === 0
         ? '<div style="color:var(--text-muted);font-size:0.86rem;">No students registered with you yet.</div>'
         : rosterStudents.map(s => `<label style="display:flex;align-items:center;gap:0.65rem;padding:0.5rem 0.65rem;border-radius:0.65rem;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;"><input type="checkbox" class="grp-st-chk" value="${escapeHtml(s.studentId)}" ${checkedSet.has(s.studentId) ? 'checked' : ''} /><span style="font-weight:600;font-size:0.88rem;">${escapeHtml(s.name)}</span></label>`).join('');
+      renderExistingGroupsInModal();
       groupModal.classList.add('open');
+    }
+
+    function renderExistingGroupsInModal() {
+      const sec = document.getElementById('existingGroupsSection');
+      const listEl = document.getElementById('existingGroupsList');
+      if (rosterGroups.length === 0) { sec.style.display = 'none'; return; }
+      sec.style.display = 'block';
+      listEl.innerHTML = rosterGroups.map(g => `
+        <div class="roster-item" style="padding:0.5rem 0.65rem;">
+          <span style="font-weight:600;font-size:0.85rem;">${escapeHtml(g.name)} (${(g.studentIds || []).length})</span>
+          <div style="display:flex;gap:0.4rem;">
+            <button type="button" class="btn btn-secondary btn-sm modal-edit-grp" data-gid="${escapeHtml(g.id)}">Edit</button>
+            <button type="button" class="btn btn-secondary btn-sm modal-del-grp" data-gid="${escapeHtml(g.id)}" style="color:#ef4444;border-color:rgba(239,68,68,0.4);">Delete</button>
+          </div>
+        </div>
+      `).join('');
+      listEl.querySelectorAll('.modal-edit-grp').forEach(b => b.addEventListener('click', () => {
+        const g = rosterGroups.find(x => x.id === b.dataset.gid);
+        if (g) openGroupModal(g);
+      }));
+      listEl.querySelectorAll('.modal-del-grp').forEach(b => b.addEventListener('click', async () => {
+        await fetch(`/api/teacher/groups/${encodeURIComponent(b.dataset.gid)}`, { method: 'DELETE', headers: authHeaders() });
+        loadRoster();
+      }));
     }
 
     document.getElementById('groupModalCancelBtn').addEventListener('click', () => groupModal.classList.remove('open'));
@@ -681,8 +738,16 @@
       document.getElementById('mainTopTitle').textContent = titles[activeTab] || 'Challenges';
       document.title = titles[activeTab] || 'Challenges';
 
-      mainNavPills.querySelectorAll('.nav-pill').forEach(p => p.classList.toggle('active', p.dataset.tab === activeTab));
-      moveGlideIndicator(mainNavPills);
+      if (activeTab === 'leaderboard') {
+        mainNavPills.querySelectorAll('.nav-pill').forEach(p => p.classList.remove('active'));
+        const ind = mainNavPills.querySelector('.nav-glide-indicator');
+        if (ind) ind.style.opacity = '0';
+        leaderboardPillBtn.classList.add('active');
+      } else {
+        leaderboardPillBtn.classList.remove('active');
+        mainNavPills.querySelectorAll('.nav-pill').forEach(p => p.classList.toggle('active', p.dataset.tab === activeTab));
+        moveGlideIndicator(mainNavPills);
+      }
 
       challengesSortWrap.style.display = activeTab === 'challenges' ? 'block' : 'none';
       deleteAllBtn.style.display = activeTab === 'deleted' ? 'inline-flex' : 'none';
@@ -752,7 +817,10 @@
           });
         }));
 
-        gridEl.querySelectorAll('.results-btn').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); window.location.href = `/results?id=${encodeURIComponent(btn.dataset.resultsId)}`; }));
+        gridEl.querySelectorAll('.results-btn').forEach(btn => btn.addEventListener('click', e => {
+          e.stopPropagation();
+          window.location.href = `/results?id=${encodeURIComponent(btn.dataset.resultsId)}`;
+        }));
         gridEl.querySelectorAll('.game-card').forEach(card => card.addEventListener('click', () => {
           const ch = challenges.find(c => c.id === card.dataset.id); if (!ch) return;
           if (liveSummary && liveSummary.challengeId === ch.id) { window.location.href = `/host?session=${encodeURIComponent(liveSummary.sessionId)}`; return; }
@@ -836,27 +904,6 @@
             </div>
           </div>
         `).join('')}</div>`;
-        const gridEl = mainContentArea.querySelector('.challenges-grid');
-        gridEl.querySelectorAll('.game-menu-btn').forEach(btn => btn.addEventListener('click', e => {
-          e.stopPropagation();
-          const id = btn.dataset.menuId;
-          const itemsHtml = `
-            <button type="button" class="card-dropdown-item" data-act="restore" data-id="${escapeHtml(id)}">Restore</button>
-            <button type="button" class="card-dropdown-item" data-act="perm_delete" data-id="${escapeHtml(id)}" style="color:#ef4444;">Delete permanently</button>
-          `;
-          openFloatingCardMenu(btn, itemsHtml, async item => {
-            const act = item.dataset.act;
-            if (act === 'restore') {
-              await fetch(`/api/deleted/${encodeURIComponent(id)}/restore`, { method: 'POST', headers: authHeaders() });
-              showToast('Challenge restored');
-            } else {
-              await fetch(`/api/deleted/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders() });
-              showToast('Deleted permanently');
-            }
-            await Promise.all([loadChallenges(), loadDeleted()]);
-            renderActiveTab(false);
-          });
-        }));
         return;
       }
 
@@ -914,6 +961,13 @@
         renderActiveTab(true);
       });
     });
+
+    leaderboardPillBtn.addEventListener('click', () => {
+      activeTab = 'leaderboard';
+      history.replaceState(null, '', '/leaderboard');
+      renderActiveTab(true);
+    });
+
     document.getElementById('brandHomeBtn').addEventListener('click', e => {
       e.preventDefault();
       activeTab = 'challenges';
@@ -922,7 +976,7 @@
     });
 
     window.addEventListener('resize', () => {
-      moveGlideIndicator(mainNavPills);
+      if (activeTab !== 'leaderboard') moveGlideIndicator(mainNavPills);
       moveGlideIndicator(lbTypePills);
       moveGlideIndicator(rosterScoreTypePills);
     });

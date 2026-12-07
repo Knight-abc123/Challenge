@@ -6,7 +6,7 @@
   <title>Editor</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=20" />
+  <link rel="stylesheet" href="/css/style.css?v=21" />
   <link rel="manifest" href="/manifest.json" />
 </head>
 <body>
@@ -20,14 +20,13 @@
       </div>
       <div class="top-actions">
         <a href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
       </div>
     </div>
   </header>
 
   <main class="main-container">
-    <!-- MCQ Editor Panel -->
     <div id="mcqEditorContainer" class="editor-grid">
       <section class="panel-card">
         <div class="panel-title-row">
@@ -91,25 +90,24 @@
       </section>
     </div>
 
-    <!-- Full Quiz Editor Panel (Written Questions & Model Answers) -->
     <div id="quizEditorContainer" class="editor-grid" style="display:none;">
       <section class="panel-card">
         <div class="panel-title-row">
           <h2 class="panel-title">Written Quiz Question</h2>
-          <span class="badge badge-quiz">Model Answer Evaluated</span>
+          <span class="badge badge-quiz">Teacher Manual Correction</span>
         </div>
 
         <label class="field-label" for="quizQuestion">Question / Problem Prompt</label>
         <textarea id="quizQuestion" rows="3" class="input-box" style="resize:vertical;" placeholder="Enter question prompt..."></textarea>
 
-        <label class="field-label" for="quizModelAnswer" style="margin-top:0.9rem;">Model Answer / Reference Key</label>
-        <textarea id="quizModelAnswer" rows="4" class="input-box" style="resize:vertical;" placeholder="Enter complete model answer (the automated grading algorithm compares student submissions against this)..."></textarea>
+        <label class="field-label" for="quizModelAnswer" style="margin-top:0.9rem;">Model Answer (shown to you during correction and to student after)</label>
+        <textarea id="quizModelAnswer" rows="4" class="input-box" style="resize:vertical;" placeholder="Enter reference model answer..."></textarea>
 
         <div class="builder-meta-row">
           <div class="meta-inputs">
             <div class="mini-field">
-              <label class="field-label" for="quizMarks">Marks (Min 1)</label>
-              <input id="quizMarks" type="number" min="1" max="100" class="input-box" value="5" />
+              <label class="field-label" for="quizMarks">Marks per Question</label>
+              <input id="quizMarks" type="number" min="1" max="100" class="input-box" value="1" />
             </div>
           </div>
           <button id="saveQuizBtn" type="button" class="btn btn-primary" disabled>Save Question</button>
@@ -117,7 +115,6 @@
       </section>
     </div>
 
-    <!-- Added Questions List (with In-Place Modify) -->
     <section class="questions-list-section">
       <div class="panel-title-row">
         <h2 class="panel-title">Questions in Challenge (<span id="qCount">0</span>)</h2>
@@ -146,12 +143,25 @@
     </div>
   </footer>
 
-  <!-- Save & Begin Modal -->
   <div id="nextModal" class="modal-backdrop">
     <div class="modal-card">
       <h2 class="modal-title">Finalize Challenge</h2>
       <label class="field-label" for="challengeNameInput">Enter challenge name:</label>
       <input id="challengeNameInput" type="text" class="input-box" placeholder="e.g. Science Review" />
+
+      <div id="quizTimerWrap" style="display:none;margin-top:1rem;">
+        <label class="field-label" for="quizDurationSelect">Total Quiz Duration:</label>
+        <select id="quizDurationSelect" class="input-box">
+          <option value="300">5 Minutes (00:05:00)</option>
+          <option value="600">10 Minutes (00:10:00)</option>
+          <option value="900" selected>15 Minutes (00:15:00)</option>
+          <option value="1200">20 Minutes (00:20:00)</option>
+          <option value="1800">30 Minutes (00:30:00)</option>
+          <option value="2700">45 Minutes (00:45:00)</option>
+          <option value="3600">1 Hour (01:00:00)</option>
+          <option value="5400">1.5 Hours (01:30:00)</option>
+        </select>
+      </div>
 
       <label class="field-label" style="margin-top:1rem;">Access Type:</label>
       <div id="editorVisSelector" class="visibility-pills">
@@ -167,7 +177,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=20"></script>
+  <script src="/js/common.js?v=21"></script>
   <script>
     initDisplayControls();
 
@@ -178,11 +188,11 @@
 
     let questions = [];
     let challengeName = '';
+    let quizDurationSec = 900;
     let isPublicStart = false;
     let inlineEditIndex = null;
 
-    // MCQ Top Builder Controls
-    let mcqTab = 'single'; // 'single' or 'multiple'
+    let mcqTab = 'single';
     let selectedCorrect = ['A'];
     const mcqTabSelector = document.getElementById('mcqTabSelector');
     const mcqDoubleToggle = document.getElementById('mcqDoubleToggle');
@@ -195,19 +205,21 @@
     const mcqDuration = document.getElementById('mcqDuration');
     const saveMcqBtn = document.getElementById('saveMcqBtn');
 
-    // Quiz Top Builder Controls
     const mcqEditorContainer = document.getElementById('mcqEditorContainer');
     const quizEditorContainer = document.getElementById('quizEditorContainer');
     const quizQuestion = document.getElementById('quizQuestion');
     const quizModelAnswer = document.getElementById('quizModelAnswer');
     const quizMarks = document.getElementById('quizMarks');
     const saveQuizBtn = document.getElementById('saveQuizBtn');
+    const quizTimerWrap = document.getElementById('quizTimerWrap');
+    const quizDurationSelect = document.getElementById('quizDurationSelect');
 
     function applyChallengeTypeUI() {
       const isQuiz = challengeType === 'quiz';
       document.getElementById('editorTopTitle').textContent = isQuiz ? 'Full Quiz Editor' : 'MCQ Challenge Editor';
       mcqEditorContainer.style.display = isQuiz ? 'none' : 'grid';
       quizEditorContainer.style.display = isQuiz ? 'grid' : 'none';
+      quizTimerWrap.style.display = isQuiz ? 'block' : 'none';
       if (!isQuiz) moveGlideIndicator(mcqTabSelector);
     }
     applyChallengeTypeUI();
@@ -319,7 +331,6 @@
         duration: Math.max(3, Math.min(300, Number(mcqDuration.value) || 20))
       });
 
-      // Reset top builder & auto-turn off x2 Double Points toggle
       mcqQuestion.value = '';
       Object.values(cInputs).forEach(inp => inp.value = '');
       mcqDoubleToggle.checked = false;
@@ -332,15 +343,12 @@
       showToast('Question added to list');
     });
 
-    // Quiz Validation & Save
     function validateQuiz() {
       const hasQ = quizQuestion.value.trim().length > 0;
-      const hasAns = quizModelAnswer.value.trim().length > 0;
       const marks = Number(quizMarks.value);
-      saveQuizBtn.disabled = !(hasQ && hasAns && marks >= 1);
+      saveQuizBtn.disabled = !(hasQ && marks >= 1);
     }
     quizQuestion.addEventListener('input', validateQuiz);
-    quizModelAnswer.addEventListener('input', validateQuiz);
     quizMarks.addEventListener('input', validateQuiz);
 
     saveQuizBtn.addEventListener('click', () => {
@@ -353,7 +361,7 @@
 
       quizQuestion.value = '';
       quizModelAnswer.value = '';
-      quizMarks.value = '5';
+      quizMarks.value = '1';
       validateQuiz();
       renderQuestionsList();
       showToast('Written quiz question added');
@@ -380,7 +388,7 @@
                 <div class="panel-title-row" style="margin-bottom:0.65rem;">
                   <span class="q-num">Editing #${idx + 1}</span>
                 </div>
-                <label class="field-label">Question</label>
+                <label class="field-label">Question Prompt</label>
                 <textarea id="inQText" rows="2" class="input-box">${escapeHtml(q.text)}</textarea>
                 <label class="field-label" style="margin-top:0.65rem;">Model Answer</label>
                 <textarea id="inQModel" rows="3" class="input-box">${escapeHtml(q.modelAnswer || '')}</textarea>
@@ -460,7 +468,7 @@
                 </div>
               </div>
               <div style="margin-top:0.65rem;padding-top:0.5rem;border-top:1px solid var(--border);font-size:0.84rem;color:var(--text-secondary);">
-                <strong>Model Answer:</strong> <span>${escapeHtml(q.modelAnswer)}</span>
+                <strong>Model Answer:</strong> <span>${escapeHtml(q.modelAnswer || '(Not provided)')}</span>
               </div>
             </div>
           `;
@@ -531,7 +539,7 @@
           const text = document.getElementById('inQText').value.trim();
           const model = document.getElementById('inQModel').value.trim();
           const marks = Math.max(1, parseInt(document.getElementById('inQMarks').value, 10) || 1);
-          if (!text || !model) { showToast('Question and model answer required', true); return; }
+          if (!text) { showToast('Question prompt required', true); return; }
           questions[i] = { ...questions[i], text, modelAnswer: model, maxMarks: marks };
           inlineEditIndex = null;
           renderQuestionsList();
@@ -641,6 +649,7 @@
 
     nextBtn.addEventListener('click', () => {
       challengeNameInput.value = challengeName;
+      if (challengeType === 'quiz') quizDurationSelect.value = String(quizDurationSec || 900);
       saveChallengeBtn.disabled = !challengeName;
       beginChallengeBtn.disabled = !challengeName;
       nextModal.classList.add('open');
@@ -660,6 +669,7 @@
       const payload = {
         name: challengeNameInput.value.trim(),
         challengeType,
+        quizDuration: challengeType === 'quiz' ? parseInt(quizDurationSelect.value, 10) : undefined,
         questions
       };
       const url = editingChallengeId ? `/api/challenges/${encodeURIComponent(editingChallengeId)}` : '/api/challenges';
@@ -712,6 +722,7 @@
           const ch = await res.json();
           challengeName = ch.name || '';
           challengeType = ch.challengeType || 'mcq';
+          quizDurationSec = ch.quizDuration || 900;
           questions = Array.isArray(ch.questions) ? ch.questions : [];
           applyChallengeTypeUI();
         }
@@ -721,6 +732,7 @@
           if (draft) {
             challengeName = draft.name || 'Imported Challenge';
             challengeType = draft.challengeType || 'mcq';
+            quizDurationSec = draft.quizDuration || 900;
             questions = Array.isArray(draft.questions) ? draft.questions : [];
             applyChallengeTypeUI();
             showToast('Imported challenge loaded');
