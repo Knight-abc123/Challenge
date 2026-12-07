@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Install Challenges App</title>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/favicon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="stylesheet" href="/css/style.css?v=17" />
+  <style>
+    .install-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+      gap: 1.25rem;
+      margin-top: 0.65rem;
+    }
+    .install-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+    }
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin: 1rem 0;
+    }
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    .step-num {
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--accent-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.78rem;
+      flex-shrink: 0;
+    }
+    .step-icon-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.15rem 0.45rem;
+      border-radius: 0.4rem;
+      background: var(--border);
+      color: var(--text);
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .dl-btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      margin-top: 1.15rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar-wrap">
+    <div class="top-pill">
+      <div class="top-left">
+        <a href="/" class="icon-btn" aria-label="Home" title="Home">
+          <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </a>
+        <h1 class="top-title">Install App</h1>
+      </div>
+      <div class="top-actions">
+        <a href="/auth" class="btn btn-secondary btn-sm">Sign In</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <section class="auth-card" style="max-width:min(50rem,100%);margin:0 auto 1.25rem;text-align:center;">
+      <h2 style="margin:0 0 0.4rem;">Get Challenges for Your Device</h2>
+      <p style="margin:0;font-size:0.9rem;color:var(--text-secondary);">
+        Download the standalone Android app or add Challenges to your iPhone/iPad Home Screen.
+      </p>
+    </section>
+
+    <div class="install-grid">
+      <!-- Android Section -->
+      <section class="panel-card install-card">
+        <div>
+          <div class="panel-title-row">
+            <h2 class="panel-title">Android App</h2>
+            <span class="badge">Standalone APK &bull; Open Source</span>
+          </div>
+          <p style="margin:0 0 0.9rem;font-size:0.86rem;color:var(--text-secondary);">
+            Install the standalone Android APK with background keep-alive so you won't disconnect if you switch apps briefly.
+          </p>
+
+          <div class="dl-btn-stack">
+            <a href="https://github.com/Knight-abc123/Challenge/releases/latest/download/Challenge.apk" target="_blank" rel="noopener" class="btn btn-primary" style="width:100%;padding:0.9rem;">
+              <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Direct APK Download
+            </a>
+
+            <a href="https://github.com/Knight-abc123/Challenge/releases" target="_blank" rel="noopener" class="btn btn-secondary" style="width:100%;">
+              <span class="oauth-icon">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55 0-.27-.01-1.18-.01-2.14-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+              </span>
+              GitHub Releases
+            </a>
+          </div>
+        </div>
+
+        <p style="margin:1rem 0 0;font-size:0.78rem;color:var(--text-muted);text-align:center;">
+          Requires Android 7.0 or newer. Includes a 30-second reconnect grace period.
+        </p>
+      </section>
+
+      <!-- Apple iOS Section -->
+      <section class="panel-card install-card">
+        <div>
+          <div class="panel-title-row">
+            <h2 class="panel-title">Apple (iPhone / iPad)</h2>
+            <span class="badge">Web App &bull; No App Store needed</span>
+          </div>
+          <p style="margin:0 0 0.9rem;font-size:0.86rem;color:var(--text-secondary);">
+            Add Challenges to your Home Screen to launch in fullscreen mode with a 30-second background reconnect grace period:
+          </p>
+
+          <div class="step-list">
+            <div class="step-item">
+              <span class="step-num">1</span>
+              <div>Open <strong>Safari</strong> on your iPhone or iPad and navigate to this website.</div>
+            </div>
+            <div class="step-item">
+              <span class="step-num">2</span>
+              <div>
+                Tap the <strong>Share</strong> button
+                <span class="step-icon-badge">
+                  <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" fill="none" stroke-width="2.4"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg> Share
+                </span>
+                in the bottom toolbar (or top right on iPad).
+              </div>
+            </div>
+            <div class="step-item">
+              <span class="step-num">3</span>
+              <div>
+                Scroll down the action sheet and tap
+                <span class="step-icon-badge">
+                  <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" fill="none" stroke-width="2.4"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg> Add to Home Screen
+                </span>.
+              </div>
+            </div>
+            <div class="step-item">
+              <span class="step-num">4</span>
+              <div>Tap <strong>Add</strong> in the top-right corner. The app icon will appear on your Home Screen!</div>
+            </div>
+          </div>
+        </div>
+
+        <p style="margin:0;font-size:0.78rem;color:var(--text-muted);text-align:center;">
+          Works on iOS 14.0 or newer. Switching apps briefly will keep your session alive for 30s.
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-left-links">
+        <span>v1.0.0</span>
+        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
+      </div>
+      <span class="footer-credit">Made by Knight (Eques)</span>
+      <div class="footer-controls">
+        <button id="scaleMinusBtn" class="ctrl-btn">-</button>
+        <button id="scalePlusBtn" class="ctrl-btn">+</button>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/js/common.js?v=17"></script>
+  <script>
+    initDisplayControls();
+  </script>
+</body>
+</html>

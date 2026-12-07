@@ -1,0 +1,11 @@
+node_modules/
+data/
+.env
+*.log
+_save.js
+*.apk
+*.keystore
+android-app/.gradle/
+android-app/app/build/
+android-app/build/
+server.pid

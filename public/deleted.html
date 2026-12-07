@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Deleted</title>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/css/style.css?v=12" />
+  <link rel="manifest" href="/manifest.json" />
+</head>
+<body>
+  <header class="top-bar-wrap">
+    <div class="top-pill">
+      <div class="top-left">
+        <a href="/challenges" class="icon-btn" aria-label="Home" title="Home">
+          <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </a>
+        <h1 class="top-title">Deleted</h1>
+      </div>
+      <div class="top-actions">
+        <button id="notifBellBtn" class="icon-btn" aria-label="Notifications" title="Notifications">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="notifBadge" class="notif-badge">0</span>
+        </button>
+        <a href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </a>
+        <div id="notifDropdown" class="notif-dropdown">
+          <div class="notif-header">
+            <span>Notifications</span>
+            <button id="notifClearBtn" class="btn btn-secondary btn-sm">Clear</button>
+          </div>
+          <div id="notifList" class="notif-list"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <div class="sub-toolbar">
+      <nav class="nav-pills">
+        <a class="nav-pill" href="/challenges">All Challenges</a>
+        <a class="nav-pill" href="/archived">Archived</a>
+        <a class="nav-pill active" href="/deleted">Deleted</a>
+        <a class="nav-pill" href="/leaderboard">Leaderboard</a>
+      </nav>
+      <button id="deleteAllBtn" type="button" class="btn btn-secondary btn-sm">Delete all permanently</button>
+    </div>
+
+    <section class="gallery-stage">
+      <div id="deletedGrid" class="challenges-grid"></div>
+    </section>
+  </main>
+
+  <div class="warning-banner">
+    <span>Deleted challenges are permanently removed after 30 days.</span>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-left-links">
+        <span>v1.0.0</span>
+        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
+      </div>
+      <span class="footer-credit">Made by Knight (Eques)</span>
+      <div class="footer-controls">
+        <button id="scaleMinusBtn" class="ctrl-btn">-</button>
+        <button id="scalePlusBtn" class="ctrl-btn">+</button>
+        <button id="viewGridBtn" class="ctrl-btn" aria-label="Grid display">
+          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        </button>
+        <button id="viewMenuBtn" class="ctrl-btn" aria-label="Menu display">
+          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" fill="none" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="confirmDeleteAllModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2 class="modal-title">Delete All Permanently?</h2>
+      <p class="modal-sub">All items in Deleted will be permanently erased and cannot be recovered.</p>
+      <div class="modal-actions">
+        <button id="cancelDelAllBtn" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="confirmDelAllBtn" type="button" class="btn btn-primary">Delete All</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/common.js?v=12"></script>
+  <script>
+    const gridEl = document.getElementById('deletedGrid');
+    const deleteAllBtn = document.getElementById('deleteAllBtn');
+    const confirmModal = document.getElementById('confirmDeleteAllModal');
+
+    initDisplayControls(mode => gridEl.classList.toggle('menu-mode', mode === 'menu'));
+    initNotifications();
+
+    let deleted = [];
+
+    function daysLeftLabel(deletedAt) {
+      const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+      const rem = thirtyDays - (Date.now() - (deletedAt || Date.now()));
+      const days = Math.max(0, Math.ceil(rem / (24 * 60 * 60 * 1000)));
+      return `${days} day${days === 1 ? '' : 's'} left`;
+    }
+
+    function renderDeleted() {
+      deleteAllBtn.disabled = deleted.length === 0;
+      if (deleted.length === 0) {
+        gridEl.innerHTML = '<div class="empty-state" style="grid-column:1 / -1;">Trash is empty.</div>';
+        return;
+      }
+
+      gridEl.innerHTML = deleted.map(ch => {
+        const qCount = Array.isArray(ch.questions) ? ch.questions.length : 0;
+        return `
+          <div class="game-card" style="cursor:default;">
+            <div class="game-card-top">
+              <div class="game-badges"><span class="badge">${daysLeftLabel(ch.deletedAt)}</span></div>
+              <button type="button" class="game-menu-btn" data-menu-id="${escapeHtml(ch.id)}">${ICONS.dots}</button>
+            </div>
+            <div class="card-dropdown" id="drop_${escapeHtml(ch.id)}">
+              <button type="button" class="card-dropdown-item" data-act="restore" data-id="${escapeHtml(ch.id)}">Restore</button>
+              <button type="button" class="card-dropdown-item" data-act="perm_delete" data-id="${escapeHtml(ch.id)}">Delete permanently</button>
+            </div>
+            <div class="game-card-body">
+              <div class="game-card-title" style="font-size:${getDynamicFontSize(ch.name, 'card')};">${escapeHtml(ch.name)}</div>
+              <div class="game-card-meta">${qCount} question${qCount === 1 ? '' : 's'}</div>
+            </div>
+            <div class="game-card-footer">
+              <span style="font-size:0.74rem;color:var(--text-muted);">Deleted ${new Date(ch.deletedAt || Date.now()).toLocaleDateString()}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      gridEl.querySelectorAll('.game-menu-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const drop = document.getElementById(`drop_${btn.dataset.menuId}`);
+          const wasOpen = drop.classList.contains('open');
+          document.querySelectorAll('.card-dropdown.open').forEach(d => d.classList.remove('open'));
+          if (!wasOpen) drop.classList.add('open');
+        });
+      });
+
+      gridEl.querySelectorAll('.card-dropdown-item').forEach(item => {
+        item.addEventListener('click', async e => {
+          e.stopPropagation();
+          const id = item.dataset.id;
+          const act = item.dataset.act;
+          if (act === 'restore') {
+            await fetch(`/api/deleted/${encodeURIComponent(id)}/restore`, { method: 'POST', headers: authHeaders() });
+            showToast('Challenge restored');
+          } else {
+            await fetch(`/api/deleted/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders() });
+            showToast('Deleted permanently');
+          }
+          loadDeleted();
+        });
+      });
+    }
+
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.card-dropdown.open').forEach(d => d.classList.remove('open'));
+    });
+
+    deleteAllBtn.addEventListener('click', () => {
+      if (deleted.length > 0) confirmModal.classList.add('open');
+    });
+    document.getElementById('cancelDelAllBtn').addEventListener('click', () => confirmModal.classList.remove('open'));
+    confirmModal.addEventListener('click', e => { if (e.target === confirmModal) confirmModal.classList.remove('open'); });
+    document.getElementById('confirmDelAllBtn').addEventListener('click', async () => {
+      await fetch('/api/deleted', { method: 'DELETE', headers: authHeaders() });
+      confirmModal.classList.remove('open');
+      showToast('All deleted challenges removed permanently');
+      loadDeleted();
+    });
+
+    async function loadDeleted() {
+      const res = await fetch('/api/deleted', { headers: authHeaders() });
+      const data = await res.json();
+      deleted = data.deleted || [];
+      renderDeleted();
+    }
+
+    requireTeacherAuth().then(u => { if (u) loadDeleted(); });
+  </script>
+</body>
+</html>

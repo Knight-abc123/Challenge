@@ -1,0 +1,504 @@
+const APP_VERSION = 'v1.0.0';
+
+const systemDarkMQ = window.matchMedia('(prefers-color-scheme: dark)');
+
+function resolveEffectiveTheme() {
+  const pref = localStorage.getItem('themePref') || 'auto';
+  if (pref === 'light' || pref === 'dark') return pref;
+  return systemDarkMQ.matches ? 'dark' : 'light';
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', resolveEffectiveTheme());
+}
+
+function setThemePref(pref) {
+  const valid = ['auto', 'light', 'dark'].includes(pref) ? pref : 'auto';
+  localStorage.setItem('themePref', valid);
+  applyTheme();
+}
+
+function getThemePref() {
+  return localStorage.getItem('themePref') || 'auto';
+}
+
+applyTheme();
+if ((navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || (navigator.deviceMemory && navigator.deviceMemory <= 4)) {
+  document.documentElement.classList.add('low-end');
+}
+systemDarkMQ.addEventListener('change', () => {
+  if (getThemePref() === 'auto') applyTheme();
+});
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getDynamicFontSize(text, mode = 'card') {
+  const len = String(text || '').trim().length;
+  if (mode === 'card') {
+    if (len <= 14) return '1.08rem';
+    if (len <= 28) return '0.96rem';
+    if (len <= 48) return '0.86rem';
+    return '0.78rem';
+  }
+  if (mode === 'question') {
+    if (len <= 36) return 'clamp(1.45rem, 3.8vw, 2.35rem)';
+    if (len <= 80) return 'clamp(1.2rem, 2.9vw, 1.8rem)';
+    if (len <= 140) return 'clamp(1.02rem, 2.3vw, 1.4rem)';
+    return 'clamp(0.92rem, 1.9vw, 1.15rem)';
+  }
+  if (mode === 'choice') {
+    if (len <= 22) return '1.05rem';
+    if (len <= 50) return '0.94rem';
+    if (len <= 90) return '0.84rem';
+    return '0.76rem';
+  }
+  if (mode === 'input') {
+    if (len <= 40) return '0.96rem';
+    if (len <= 90) return '0.88rem';
+    return '0.8rem';
+  }
+  return '1rem';
+}
+
+function attachDynamicInputSizing(inputEl) {
+  if (!inputEl) return;
+  const update = () => { inputEl.style.fontSize = getDynamicFontSize(inputEl.value, 'input'); };
+  inputEl.addEventListener('input', update);
+  update();
+}
+
+function showToast(msg, isError = false) {
+  let el = document.getElementById('appToast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'appToast';
+    el.className = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.toggle('is-error', Boolean(isError));
+  el.classList.add('show');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.remove('show'), isError ? 3400 : 2200);
+}
+
+const EYE_OPEN_SVG = `<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const EYE_OFF_SVG = `<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+
+function initPasswordToggles(root = document) {
+  root.querySelectorAll('input[type="password"]').forEach(inp => {
+    if (inp.dataset.pwEnhanced === '1') return;
+    inp.dataset.pwEnhanced = '1';
+    const wrap = document.createElement('div');
+    wrap.className = 'pw-wrap';
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pw-eye-btn';
+    btn.setAttribute('aria-label', 'Show password');
+    btn.title = 'Show password';
+    btn.innerHTML = EYE_OPEN_SVG;
+    wrap.appendChild(btn);
+
+    btn.addEventListener('click', () => {
+      const showing = inp.type === 'text';
+      inp.type = showing ? 'password' : 'text';
+      btn.innerHTML = showing ? EYE_OPEN_SVG : EYE_OFF_SVG;
+      btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      btn.title = showing ? 'Show password' : 'Hide password';
+    });
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => initPasswordToggles());
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+    document.querySelectorAll('.card-dropdown.open, .custom-select-menu.open, .notif-dropdown.open').forEach(d => d.classList.remove('open'));
+    document.querySelectorAll('.custom-select.open').forEach(s => s.classList.remove('open'));
+  }
+});
+
+function authHeaders(extra = {}) {
+  const token = localStorage.getItem('authToken');
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+}
+
+async function fetchAuthState() {
+  try {
+    const res = await fetch('/api/auth/me', { headers: authHeaders() });
+    return await res.json();
+  } catch {
+    return { user: null };
+  }
+}
+
+async function requireTeacherAuth() {
+  const data = await fetchAuthState();
+  if (!data.user || data.user.role !== 'teacher') {
+    window.location.href = '/auth';
+    return null;
+  }
+  localStorage.setItem('cachedTeacher', JSON.stringify(data.user));
+  return data.user;
+}
+
+function moveGlideIndicator(navEl, activeSelector = '.nav-pill.active') {
+  if (!navEl) return;
+  requestAnimationFrame(() => {
+    const active = navEl.querySelector(activeSelector);
+    let ind = navEl.querySelector('.nav-glide-indicator');
+    if (!active || active.offsetWidth === 0) {
+      if (ind) ind.style.opacity = '0';
+      return;
+    }
+    if (!ind) {
+      ind = document.createElement('span');
+      ind.className = 'nav-glide-indicator';
+      ind.setAttribute('aria-hidden', 'true');
+      navEl.prepend(ind);
+      navEl.classList.add('has-glide');
+      ind.style.transition = 'none';
+      ind.style.width = active.offsetWidth + 'px';
+      ind.style.height = active.offsetHeight + 'px';
+      ind.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+      void ind.offsetWidth;
+      ind.style.transition = '';
+    } else {
+      ind.style.opacity = '1';
+      ind.style.width = active.offsetWidth + 'px';
+      ind.style.height = active.offsetHeight + 'px';
+      ind.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+    }
+  });
+}
+
+function initCustomSelect(selectEl, options = {}) {
+  if (!selectEl) return null;
+  if (selectEl._syncCustomSelect) {
+    selectEl._syncCustomSelect();
+    return selectEl._syncCustomSelect;
+  }
+  const isBox = Boolean(options.isBox || selectEl.classList.contains('input-box'));
+  const isCompact = Boolean(options.compact);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'custom-select' + (isCompact ? ' is-compact' : '');
+  selectEl.parentNode.insertBefore(wrap, selectEl);
+  selectEl.style.display = 'none';
+  wrap.appendChild(selectEl);
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'custom-select-trigger' + (isBox ? ' is-box' : '') + (isCompact ? ' is-compact' : '');
+  trigger.innerHTML = `<span class="custom-select-label"></span><svg class="custom-select-arrow" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
+  wrap.appendChild(trigger);
+
+  const menu = document.createElement('div');
+  menu.className = 'custom-select-menu';
+  document.body.appendChild(menu);
+
+  const closeMenu = () => {
+    wrap.classList.remove('open');
+    menu.classList.remove('open');
+  };
+
+  const positionMenu = () => {
+    const r = trigger.getBoundingClientRect();
+    menu.style.minWidth = Math.max(r.width, isCompact ? 150 : r.width) + 'px';
+    menu.style.maxWidth = Math.max(r.width, Math.min(340, window.innerWidth - 24)) + 'px';
+    const spaceBelow = window.innerHeight - r.bottom - 12;
+    const estH = Math.min(260, menu.scrollHeight || 180);
+    if (spaceBelow < estH && r.top > estH + 12) {
+      menu.style.top = (r.top - estH - 6) + 'px';
+      menu.style.transformOrigin = 'bottom center';
+    } else {
+      menu.style.top = (r.bottom + 6) + 'px';
+      menu.style.transformOrigin = 'top center';
+    }
+    menu.style.left = Math.max(12, Math.min(r.left, window.innerWidth - Math.max(r.width, menu.offsetWidth) - 12)) + 'px';
+  };
+
+  const sync = () => {
+    const opts = Array.from(selectEl.options);
+    const sel = opts.find(o => o.value === selectEl.value) || opts[0];
+    trigger.querySelector('.custom-select-label').textContent = sel ? sel.textContent : '';
+    trigger.disabled = Boolean(selectEl.disabled);
+    if (isCompact) {
+      trigger.classList.toggle('is-dm', Boolean(selectEl.value));
+    }
+    menu.innerHTML = opts.map(o => `
+      <button type="button" class="custom-select-option ${o.value === selectEl.value ? 'selected' : ''}" data-val="${escapeHtml(o.value)}">
+        <span>${escapeHtml(o.textContent)}</span>
+        ${o.value === selectEl.value ? '<span>&#10003;</span>' : ''}
+      </button>
+    `).join('');
+    menu.querySelectorAll('.custom-select-option').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        selectEl.value = btn.dataset.val;
+        closeMenu();
+        sync();
+        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
+  };
+
+  trigger.addEventListener('click', e => {
+    e.stopPropagation();
+    if (selectEl.disabled) return;
+    const wasOpen = wrap.classList.contains('open');
+    document.querySelectorAll('.custom-select.open').forEach(x => x.classList.remove('open'));
+    document.querySelectorAll('.custom-select-menu.open').forEach(x => x.classList.remove('open'));
+    if (!wasOpen) {
+      sync();
+      positionMenu();
+      wrap.classList.add('open');
+      menu.classList.add('open');
+    }
+  });
+
+  document.addEventListener('click', e => {
+    if (!wrap.contains(e.target) && !menu.contains(e.target)) closeMenu();
+  });
+  window.addEventListener('resize', () => { if (wrap.classList.contains('open')) positionMenu(); });
+  window.addEventListener('scroll', () => { if (wrap.classList.contains('open')) closeMenu(); }, { passive: true });
+
+  selectEl.addEventListener('change', sync);
+  selectEl._syncCustomSelect = sync;
+  sync();
+  return sync;
+}
+
+function applyDisplayScale(scale, notify = false) {
+  document.documentElement.style.setProperty('--ui-scale', scale.toFixed(2));
+  document.documentElement.setAttribute('data-high-scale', scale >= 1.25 ? '1' : '0');
+  document.querySelectorAll('.nav-pills, .segmented-pills').forEach(el => moveGlideIndicator(el));
+  document.querySelectorAll('.auth-tabs').forEach(el => moveGlideIndicator(el, '.auth-tab.active'));
+  if (notify) showToast(`Display size: ${Math.round(scale * 100)}%`);
+}
+
+function initDisplayControls(onViewChange) {
+  let scale = parseFloat(localStorage.getItem('uiScale') || '1');
+  if (Number.isNaN(scale) || scale < 0.7 || scale > 1.5) scale = 1;
+  applyDisplayScale(scale, false);
+
+  const minusBtn = document.getElementById('scaleMinusBtn');
+  const plusBtn = document.getElementById('scalePlusBtn');
+  const gridBtn = document.getElementById('viewGridBtn');
+  const menuBtn = document.getElementById('viewMenuBtn');
+
+  if (minusBtn) {
+    minusBtn.addEventListener('click', e => {
+      e.preventDefault();
+      scale = Math.max(0.7, +(scale - 0.1).toFixed(2));
+      localStorage.setItem('uiScale', scale);
+      applyDisplayScale(scale, true);
+    });
+  }
+  if (plusBtn) {
+    plusBtn.addEventListener('click', e => {
+      e.preventDefault();
+      scale = Math.min(1.5, +(scale + 0.1).toFixed(2));
+      localStorage.setItem('uiScale', scale);
+      applyDisplayScale(scale, true);
+    });
+  }
+
+  let viewMode = localStorage.getItem('viewMode') || 'grid';
+  function applyViewMode(mode) {
+    viewMode = mode;
+    localStorage.setItem('viewMode', mode);
+    if (gridBtn) gridBtn.classList.toggle('active', mode === 'grid');
+    if (menuBtn) menuBtn.classList.toggle('active', mode === 'menu');
+    if (typeof onViewChange === 'function') onViewChange(mode);
+  }
+
+  if (gridBtn) gridBtn.addEventListener('click', () => applyViewMode('grid'));
+  if (menuBtn) menuBtn.addEventListener('click', () => applyViewMode('menu'));
+  applyViewMode(viewMode);
+
+  // Add Install button to footer on every page (clean /install URL)
+  const fl = document.querySelector('.footer-left-links');
+  if (fl && !fl.querySelector('a[href="/install"]') && location.pathname !== '/install') {
+    const inst = document.createElement('a');
+    inst.className = 'footer-link';
+    inst.href = '/install';
+    inst.textContent = 'Install App';
+    fl.appendChild(inst);
+  }
+
+  const f = document.querySelector('.site-footer'), c = document.querySelector('.footer-controls');
+  if (f && c && !document.getElementById('footerMinBtn')) {
+    const b = document.createElement('button');
+    b.id = 'footerMinBtn'; b.type = 'button'; b.className = 'ctrl-btn';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>';
+    const d = document.createElement('span');
+    d.className = 'footer-divider'; d.setAttribute('aria-hidden', 'true');
+    c.prepend(d); c.prepend(b);
+    const setMin = m => {
+      f.classList.toggle('minimized', m);
+      b.title = m ? 'Expand footer' : 'Minimize footer';
+      b.setAttribute('aria-label', b.title);
+    };
+    let min = localStorage.getItem('footerMinimized') === '1';
+    const inner = f.querySelector('.footer-inner');
+    setMin(min);
+    b.onclick = () => {
+      min = !min;
+      localStorage.setItem('footerMinimized', min ? '1' : '0');
+      if (!inner || matchMedia('(prefers-reduced-motion: reduce)').matches) { setMin(min); return; }
+      inner.style.transition = 'transform 0.13s ease, opacity 0.13s ease';
+      inner.style.opacity = '0';
+      inner.style.transform = 'translate3d(0, 8px, 0) scale(0.97)';
+      setTimeout(() => {
+        setMin(min);
+        void inner.offsetWidth;
+        inner.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+        inner.style.opacity = '1';
+        inner.style.transform = 'translate3d(0, 0, 0) scale(1)';
+      }, 130);
+    };
+  }
+}
+
+async function initNotifications(options = {}) {
+  const bellBtn = document.getElementById('notifBellBtn');
+  const dropdown = document.getElementById('notifDropdown');
+  const badge = document.getElementById('notifBadge');
+  const listEl = document.getElementById('notifList');
+  const clearBtn = document.getElementById('notifClearBtn');
+  if (!bellBtn || !dropdown) return;
+
+  let notifications = [];
+  const studentQuery = options.studentId ? `?studentId=${encodeURIComponent(options.studentId)}` : '';
+
+  function renderNotifications(items) {
+    notifications = items || [];
+    const inAppOff = localStorage.getItem('inAppNotifsOff') === '1';
+    const unread = inAppOff ? 0 : notifications.filter(n => !n.read).length;
+    if (badge) {
+      badge.textContent = unread > 9 ? '9+' : String(unread);
+      badge.classList.toggle('show', unread > 0 && !inAppOff);
+    }
+    if (!listEl) return;
+    if (notifications.length === 0) {
+      listEl.innerHTML = '<div style="padding:18px 8px;text-align:center;color:var(--text-muted);font-size:0.84rem;">No notifications yet</div>';
+      return;
+    }
+    listEl.innerHTML = notifications.map(n => `
+      <button type="button" class="notif-item ${n.read ? '' : 'unread'}" data-id="${escapeHtml(n.id)}" data-ch="${escapeHtml(n.challengeId || '')}" data-ses="${escapeHtml(n.sessionId || '')}">
+        <div class="notif-item-msg" style="${n.type === 'disconnect_error' ? 'color:#ef4444;' : ''}">${escapeHtml(n.message)}</div>
+        <div class="notif-item-time">${new Date(n.createdAt).toLocaleString()}</div>
+      </button>
+    `).join('');
+
+    listEl.querySelectorAll('.notif-item').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const chId = btn.dataset.ch;
+        const sesId = btn.dataset.ses;
+        await fetch(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'POST', headers: authHeaders() }).catch(() => {});
+        if (sesId) {
+          window.location.href = `/student?session=${encodeURIComponent(sesId)}`;
+          return;
+        }
+        if (options.onNotificationClick) {
+          options.onNotificationClick(chId);
+        } else if (chId) {
+          window.location.href = `/results?id=${encodeURIComponent(chId)}`;
+        }
+      });
+    });
+  }
+
+  async function fetchNotifications() {
+    try {
+      const res = await fetch(`/api/notifications${studentQuery}`, { headers: authHeaders() });
+      const data = await res.json();
+      renderNotifications(data.notifications || []);
+    } catch {}
+  }
+
+  bellBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    dropdown.classList.toggle('open');
+  });
+
+  document.addEventListener('click', e => {
+    if (!dropdown.contains(e.target) && e.target !== bellBtn) {
+      dropdown.classList.remove('open');
+    }
+  });
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', async () => {
+      await fetch(`/api/notifications/clear${studentQuery}`, { method: 'POST', headers: authHeaders() });
+      renderNotifications([]);
+    });
+  }
+
+  await fetchNotifications();
+  return { renderNotifications, fetchNotifications };
+}
+
+function createSocketClient(handlers = {}) {
+  let ws = null;
+  let closedByUser = false;
+  let reconnectTimer = null;
+
+  function connect() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(`${proto}//${location.host}`);
+
+    ws.addEventListener('open', () => { if (handlers.onOpen) handlers.onOpen(ws); });
+    ws.addEventListener('message', evt => {
+      try {
+        const msg = JSON.parse(evt.data);
+        if (handlers.onMessage) handlers.onMessage(msg.type, msg.payload);
+      } catch {}
+    });
+    ws.addEventListener('close', () => {
+      if (!closedByUser && !reconnectTimer) {
+        reconnectTimer = setTimeout(connect, 900);
+      }
+    });
+  }
+
+  connect();
+
+  return {
+    send(type, payload) {
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type, payload }));
+    },
+    reconnectNow() {
+      if (closedByUser) return;
+      if (!ws || ws.readyState === 2 || ws.readyState === 3) connect();
+    },
+    close() {
+      closedByUser = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (ws) ws.close();
+    }
+  };
+}
+
+const ICONS = {
+  home: `<svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
+  bell: `<svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`,
+  settings: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+  dots: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>`,
+  google: `<svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>`,
+  github: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55 0-.27-.01-1.18-.01-2.14-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>`
+};

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Live Challenge</title>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/css/style.css?v=15" />
+</head>
+<body>
+  <header class="top-bar-wrap">
+    <div class="top-pill">
+      <div class="top-left">
+        <a id="hostHomeBtn" href="/challenges" class="icon-btn" title="Exit to Challenges" aria-label="Home">
+          <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </a>
+        <h1 class="top-title" id="hostTopTitle">Live Challenge</h1>
+      </div>
+      <div class="top-actions">
+        <button id="hostTopExitBtn" type="button" class="btn btn-secondary btn-sm" style="display:none;">Exit</button>
+        <a href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <div id="hostStage" class="live-center-card">
+      <div class="empty-state">Connecting to live session...</div>
+    </div>
+  </main>
+
+  <div id="doubleOverlay" class="double-overlay">
+    <div class="double-badge-anim">x2 points!</div>
+    <div class="double-sub-anim">Double Points Question</div>
+  </div>
+
+  <!-- Floating Chat Panel for Teacher Host -->
+  <div id="hostChatPanel" class="floating-chat-panel">
+    <div class="chat-panel-header">
+      <div class="chat-teacher-frame">
+        <span id="htChatTeacherName">Teacher</span>
+        <span class="status-active">Active</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.4rem;">
+        <select id="chatRecipientSelect" aria-label="Chat recipient">
+          <option value="">Everyone</option>
+        </select>
+        <button id="closeHostChatBtn" type="button" class="btn btn-secondary btn-sm" style="padding:0.28rem 0.55rem;">Close</button>
+      </div>
+    </div>
+    <div id="hostChatList" class="chat-messages-scroll">
+      <div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:1rem 0;">No messages yet.</div>
+    </div>
+    <div>
+      <div class="chat-input-bar">
+        <textarea id="htChatInput" rows="1" maxlength="350" class="chat-textarea" placeholder="Message everyone..."></textarea>
+        <button id="htSendChatBtn" type="button" class="chat-send-btn" aria-label="Send message">
+          <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+      <div id="htChatCounter" class="chat-char-counter" style="display:none;">350</div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-left-links">
+        <span>v1.0.0</span>
+        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
+      </div>
+      <span class="footer-credit">Made by Knight (Eques)</span>
+      <div class="footer-controls">
+        <button id="scaleMinusBtn" class="ctrl-btn">-</button>
+        <button id="scalePlusBtn" class="ctrl-btn">+</button>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/js/common.js?v=15"></script>
+  <script>
+    initDisplayControls();
+    requireTeacherAuth();
+
+    const params = new URLSearchParams(location.search);
+    const sessionIdParam = params.get('session');
+    const stage = document.getElementById('hostStage');
+    const doubleOverlay = document.getElementById('doubleOverlay');
+    const hostTopTitle = document.getElementById('hostTopTitle');
+    const hostTopExitBtn = document.getElementById('hostTopExitBtn');
+    const hostHomeBtn = document.getElementById('hostHomeBtn');
+
+    const hostChatPanel = document.getElementById('hostChatPanel');
+    const closeHostChatBtn = document.getElementById('closeHostChatBtn');
+    const htChatTeacherName = document.getElementById('htChatTeacherName');
+    const chatRecipientSelect = document.getElementById('chatRecipientSelect');
+    const hostChatList = document.getElementById('hostChatList');
+    const htChatInput = document.getElementById('htChatInput');
+    const htSendChatBtn = document.getElementById('htSendChatBtn');
+    const htChatCounter = document.getElementById('htChatCounter');
+
+    let currentState = null;
+    let lastLbKey = '';
+    const hostChatMessages = [];
+    let unreadChatCount = 0;
+    const teacherName = localStorage.getItem('cachedTeacher') ? JSON.parse(localStorage.getItem('cachedTeacher')).name : 'Teacher';
+    htChatTeacherName.textContent = teacherName;
+
+    initCustomSelect(chatRecipientSelect, { compact: true });
+
+    let chatUnreadBadge = null;
+
+    function syncChatBadge() {
+      if (!chatUnreadBadge) return;
+      chatUnreadBadge.textContent = unreadChatCount > 9 ? '9+' : String(unreadChatCount);
+      chatUnreadBadge.classList.toggle('show', unreadChatCount > 0);
+    }
+
+    function attachChatFooterButton() {
+      const fc = document.querySelector('.footer-controls');
+      if (!fc || document.getElementById('footerChatBtn')) return;
+      const sep = document.createElement('span');
+      sep.className = 'footer-divider';
+      sep.id = 'chatFooterDivider';
+      sep.style.display = 'none';
+
+      const chatBtn = document.createElement('button');
+      chatBtn.id = 'footerChatBtn';
+      chatBtn.type = 'button';
+      chatBtn.className = 'ctrl-btn';
+      chatBtn.style.cssText = 'display:none;position:relative;';
+      chatBtn.title = 'Open Chat';
+      chatBtn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span id="chatUnreadBadge" class="chat-unread-badge">0</span>`;
+
+      fc.appendChild(sep);
+      fc.appendChild(chatBtn);
+      chatUnreadBadge = document.getElementById('chatUnreadBadge');
+
+      chatBtn.addEventListener('click', () => {
+        if (chatBtn.disabled) return;
+        hostChatPanel.classList.toggle('open');
+        if (hostChatPanel.classList.contains('open')) {
+          unreadChatCount = 0;
+          syncChatBadge();
+          htChatInput.focus();
+          hostChatList.scrollTop = hostChatList.scrollHeight;
+        }
+      });
+    }
+    attachChatFooterButton();
+
+    closeHostChatBtn.addEventListener('click', () => {
+      hostChatPanel.classList.remove('open');
+    });
+
+    chatRecipientSelect.addEventListener('change', () => {
+      const val = chatRecipientSelect.value;
+      const opt = chatRecipientSelect.options[chatRecipientSelect.selectedIndex];
+      if (val && opt) {
+        htChatInput.placeholder = `Direct message to ${opt.textContent}...`;
+      } else {
+        htChatInput.placeholder = 'Message everyone...';
+      }
+    });
+
+    htChatInput.addEventListener('input', () => {
+      htChatInput.style.height = 'auto';
+      htChatInput.style.height = Math.min(110, htChatInput.scrollHeight) + 'px';
+      const len = htChatInput.value.length;
+      const left = 350 - len;
+      if (left <= 25) {
+        htChatCounter.style.display = 'block';
+        htChatCounter.textContent = `${left} character${left === 1 ? '' : 's'} left`;
+      } else {
+        htChatCounter.style.display = 'none';
+      }
+    });
+
+    function sendHostChat() {
+      const txt = htChatInput.value.trim().slice(0, 350);
+      if (!txt || !currentState || (currentState.status === 'question' || currentState.status === 'double_anim')) return;
+      const targetId = chatRecipientSelect.value || null;
+      sock.send('chat_message', {
+        senderName: teacherName,
+        text: txt,
+        targetStudentId: targetId
+      });
+      htChatInput.value = '';
+      htChatInput.style.height = 'auto';
+      htChatCounter.style.display = 'none';
+    }
+
+    htSendChatBtn.addEventListener('click', sendHostChat);
+    htChatInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendHostChat();
+      }
+    });
+
+    function renderHostChatMessages() {
+      if (hostChatMessages.length === 0) {
+        hostChatList.innerHTML = '<div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:1rem 0;">No messages yet.</div>';
+        return;
+      }
+      hostChatList.innerHTML = hostChatMessages.map(m => `
+        <div class="chat-msg-item">
+          <div class="chat-msg-header">
+            <span class="chat-sender-badge ${m.isTeacher ? 'teacher' : ''}">${escapeHtml(m.senderName)}</span>
+            ${m.targetStudentId ? `<span class="chat-dm-tag">(Direct to <span style="color:#ef4444;">${escapeHtml(m.targetName || 'Student')}</span>)</span>` : ''}
+            ${m.isTeacher ? `<span class="chat-ack-tag ${m.delivered ? 'delivered' : ''}">${m.delivered ? '&#10003;&#10003; Delivered' : '&#10003; Sent'}</span>` : ''}
+          </div>
+          <div class="chat-msg-text">${escapeHtml(m.text)}</div>
+        </div>
+      `).join('');
+      hostChatList.scrollTop = hostChatList.scrollHeight;
+    }
+
+    function syncChatRecipients() {
+      if (!currentState) return;
+      const prevVal = chatRecipientSelect.value;
+      const active = (currentState.participants || []).filter(p => !p.disconnected);
+      chatRecipientSelect.innerHTML = '<option value="">Everyone</option>' +
+        active.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+      if (prevVal && active.some(p => p.id === prevVal)) {
+        chatRecipientSelect.value = prevVal;
+      } else {
+        chatRecipientSelect.value = '';
+        htChatInput.placeholder = 'Message everyone...';
+      }
+      initCustomSelect(chatRecipientSelect, { compact: true });
+    }
+
+    function exitHostView() {
+      sock.send('host_exit');
+      setTimeout(() => { window.location.href = '/challenges'; }, 60);
+    }
+
+    hostTopExitBtn.addEventListener('click', exitHostView);
+    hostHomeBtn.addEventListener('click', e => {
+      if (currentState && currentState.active) {
+        e.preventDefault();
+        exitHostView();
+      }
+    });
+
+    const sock = createSocketClient({
+      onOpen() {
+        sock.send('register_host', { token: localStorage.getItem('authToken'), sessionId: sessionIdParam });
+      },
+      onMessage(type, payload) {
+        if (type === 'host_state') {
+          currentState = payload;
+          renderHost();
+        } else if (type === 'tick' && currentState && currentState.status === 'question') {
+          currentState.timeLeft = payload.timeLeft;
+          currentState.answeredCount = payload.answeredCount;
+          const timerEl = document.getElementById('hostTimer');
+          const ansEl = document.getElementById('hostAnsweredCount');
+          if (timerEl) timerEl.textContent = payload.timeLeft;
+          if (ansEl) ansEl.textContent = `${payload.answeredCount} / ${currentState.participants.length} answered`;
+        } else if (type === 'chat_message') {
+          hostChatMessages.push({ ...payload, delivered: false });
+          renderHostChatMessages();
+          if (!payload.isTeacher) {
+            if (payload.msgId) sock.send('chat_ack', { msgId: payload.msgId });
+            if (!hostChatPanel.classList.contains('open')) {
+              unreadChatCount += 1;
+              syncChatBadge();
+              showToast(`${payload.senderName}: ${payload.text.slice(0, 42)}`);
+            }
+          }
+        } else if (type === 'chat_ack') {
+          const msg = hostChatMessages.find(m => m.msgId === payload.msgId);
+          if (msg) {
+            msg.delivered = true;
+            renderHostChatMessages();
+          }
+        } else if (type === 'game_cancelled') {
+          doubleOverlay.classList.remove('active');
+          window.location.replace('/challenges');
+        } else if (type === 'game_finished') {
+          doubleOverlay.classList.remove('active');
+          window.location.href = `/results?id=${encodeURIComponent(payload.challengeId)}`;
+        } else if (type === 'error_msg') {
+          showToast(payload.message, true);
+        }
+      }
+    });
+
+    function animateTop5Points(top5) {
+      const els = top5.map((p, i) => ({
+        el: document.getElementById(`lb_pts_${i}`),
+        from: p.prevPoints || 0,
+        to: p.points || 0,
+        disconnected: Boolean(p.disconnected)
+      })).filter(x => x.el && !x.disconnected);
+
+      const start = performance.now();
+      const duration = 1100;
+      function frame(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        for (const item of els) {
+          item.el.textContent = `${Math.round(item.from + (item.to - item.from) * eased)} pts`;
+        }
+        if (t < 1) requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function sendNextOnce(btn) {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      sock.send('host_next');
+    }
+
+    function updateChatState() {
+      const cBtn = document.getElementById('footerChatBtn');
+      const cDiv = document.getElementById('chatFooterDivider');
+      const inLive = Boolean(currentState && currentState.active);
+
+      if (cBtn && cDiv) {
+        cBtn.style.display = inLive ? 'inline-flex' : 'none';
+        cDiv.style.display = inLive ? 'inline-block' : 'none';
+      }
+
+      if (!inLive) {
+        hostChatPanel.classList.remove('open');
+        unreadChatCount = 0;
+        syncChatBadge();
+        return;
+      }
+
+      const canChat = currentState.status === 'lobby' || currentState.status === 'breakdown' || currentState.status === 'leaderboard';
+      if (!canChat) {
+        hostChatPanel.classList.remove('open');
+      }
+      if (cBtn) {
+        cBtn.disabled = !canChat;
+        cBtn.title = canChat ? 'Open Chat' : 'Chat minimized during active question';
+      }
+
+      htChatInput.disabled = !canChat;
+      htSendChatBtn.disabled = !canChat;
+      chatRecipientSelect.disabled = !canChat;
+      syncChatRecipients();
+      htChatInput.placeholder = canChat
+        ? (chatRecipientSelect.value ? `Direct message to ${chatRecipientSelect.options[chatRecipientSelect.selectedIndex].textContent}...` : 'Message everyone...')
+        : 'Chat disabled during active question...';
+    }
+
+    function renderHost() {
+      updateChatState();
+
+      if (!currentState || !currentState.active) {
+        doubleOverlay.classList.remove('active');
+        hostTopExitBtn.style.display = 'none';
+        stage.innerHTML = `
+          <div class="empty-state">
+            <h2>No Active Live Challenge</h2>
+            <p>Start a challenge from the Challenges page or Editor.</p>
+            <a href="/challenges" class="btn btn-primary" style="margin-top:0.75rem;">Go to Challenges</a>
+          </div>
+        `;
+        return;
+      }
+
+      hostTopExitBtn.style.display = 'inline-flex';
+      hostTopTitle.textContent = currentState.challengeName;
+      doubleOverlay.classList.toggle('active', currentState.status === 'double_anim');
+      const emojis = { 1: String.fromCodePoint(0x1F947), 2: String.fromCodePoint(0x1F948), 3: String.fromCodePoint(0x1F949) };
+
+      if (currentState.status === 'lobby') {
+        const activeCount = currentState.participants.filter(p => !p.disconnected).length;
+        const accessBadge = currentState.isPublic
+          ? 'Public Game'
+          : (currentState.groupName ? `Group: ${escapeHtml(currentState.groupName)}` : 'Registered Students Only');
+        stage.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;">
+            <div>
+              <span class="badge badge-live">Live Lobby</span>
+              <span class="badge" style="margin-left:0.4rem;">${accessBadge}</span>
+            </div>
+            <span style="font-size:0.86rem;color:var(--text-secondary);font-weight:600;">${currentState.totalQuestions} Questions</span>
+          </div>
+
+          ${currentState.isPublic ? `
+            <div style="margin-top:1rem;padding:1rem;border-radius:var(--radius-md);background:var(--surface-2);border:1px solid var(--border);text-align:center;">
+              <div style="font-size:0.82rem;color:var(--text-secondary);font-weight:600;">6-Digit Public Game Code</div>
+              <div style="font-size:2.4rem;font-weight:900;letter-spacing:0.18em;margin:0.25rem 0;">${escapeHtml(currentState.publicCode)}</div>
+            </div>
+          ` : ''}
+
+          <h3 style="margin:1rem 0 0.25rem;">${currentState.isPublic ? 'Public Join Link:' : 'Student Join Link:'}</h3>
+          <div class="link-copy-box">
+            <input id="joinLinkInput" type="text" readonly value="${escapeHtml(currentState.joinUrl)}" />
+            <button id="copyLinkBtn" type="button" class="btn btn-primary btn-sm">Copy Link</button>
+          </div>
+
+          <div style="margin-top:1.25rem;">
+            <strong>Joined Participants (${activeCount}):</strong>
+            <div class="participants-chips">
+              ${currentState.participants.length === 0
+                ? '<span style="color:var(--text-muted);font-size:0.9rem;">Waiting for at least 1 participant to join...</span>'
+                : currentState.participants.map(p => `<span class="participant-chip">${escapeHtml(p.name)}${p.disconnected ? ' (Disconnected)' : ''}</span>`).join('')}
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.5rem;flex-wrap:wrap;gap:0.65rem;">
+            <button id="endEarlyBtn" type="button" class="btn btn-secondary">Cancel Live Session</button>
+            <button id="startQuizBtn" type="button" class="btn btn-primary btn-lg" ${activeCount < 1 ? 'disabled' : ''}>Start</button>
+          </div>
+        `;
+
+        document.getElementById('copyLinkBtn').addEventListener('click', async () => {
+          const inp = document.getElementById('joinLinkInput');
+          inp.select();
+          try { await navigator.clipboard.writeText(inp.value); } catch { document.execCommand('copy'); }
+          showToast('Join link copied!');
+        });
+        document.getElementById('startQuizBtn').addEventListener('click', () => sock.send('host_start_game'));
+        document.getElementById('endEarlyBtn').addEventListener('click', () => sock.send('host_end_now'));
+        return;
+      }
+
+      if (currentState.status === 'question' || currentState.status === 'double_anim') {
+        const q = currentState.question;
+        const activeChoices = ['A', 'B', 'C', 'D'].filter(k => q.choices[k] && q.choices[k].trim() !== '');
+        stage.innerHTML = `
+          <div class="question-stage-header">
+            <div>
+              <span class="badge">Question ${currentState.questionIndex + 1} / ${currentState.totalQuestions}</span>
+              ${q.isDouble ? '<span class="badge" style="background:var(--accent);color:var(--accent-text);margin-left:0.4rem;">x2 Points</span>' : ''}
+            </div>
+            <div id="hostTimer" class="timer-ring">${currentState.timeLeft}</div>
+          </div>
+          <div class="live-question-text" style="font-size:${getDynamicFontSize(q.text, 'question')};">${escapeHtml(q.text)}</div>
+          <div class="live-choices-grid">
+            ${activeChoices.map(k => `
+              <div class="live-choice-btn" style="cursor:default;font-size:${getDynamicFontSize(q.choices[k], 'choice')};">
+                <span class="choice-letter">${k}</span>
+                <span>${escapeHtml(q.choices[k])}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.4rem;flex-wrap:wrap;gap:0.65rem;">
+            <span id="hostAnsweredCount" style="font-weight:600;color:var(--text-secondary);">${currentState.answeredCount} / ${currentState.participants.length} answered</span>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+              <button id="endEarlyBtn" type="button" class="btn btn-secondary">End Session</button>
+              <button id="skipTimerBtn" type="button" class="btn btn-secondary">Skip Timer</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('skipTimerBtn').addEventListener('click', () => sock.send('host_skip_timer'));
+        document.getElementById('endEarlyBtn').addEventListener('click', () => sock.send('host_end_now'));
+        return;
+      }
+
+      if (currentState.status === 'breakdown') {
+        const q = currentState.question;
+        const bd = currentState.breakdown;
+        const maxCount = Math.max(1, ...bd.activeChoices.map(k => bd.counts[k] || 0));
+
+        stage.innerHTML = `
+          <div class="question-stage-header">
+            <span class="badge">Question ${currentState.questionIndex + 1} / ${currentState.totalQuestions} Breakdown</span>
+            <span class="badge">Correct Answer: ${escapeHtml(bd.correct)}</span>
+          </div>
+          <div class="live-question-text" style="font-size:${getDynamicFontSize(q.text, 'question')};margin-bottom:0.65rem;">${escapeHtml(q.text)}</div>
+          <div class="bars-stage">
+            ${bd.activeChoices.map(k => {
+              const count = bd.counts[k] || 0;
+              const pct = count === 0 ? 4 : Math.max(12, Math.round((count / maxCount) * 100));
+              const isCorr = k === bd.correct;
+              return `
+                <div class="bar-col">
+                  <div class="bar-count-label">${count}</div>
+                  <div class="bar-fill ${isCorr ? 'is-correct' : ''}" style="height:${pct}%;"></div>
+                  <div class="bar-option-tag ${isCorr ? 'is-correct' : ''}">${k}${isCorr ? ' &#10003;' : ''}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem;flex-wrap:wrap;gap:0.65rem;">
+            <button id="endEarlyBtn" type="button" class="btn btn-secondary">End Session</button>
+            <button id="hostNextBtn" type="button" class="btn btn-primary btn-lg">Next &rarr;</button>
+          </div>
+        `;
+        const btn = document.getElementById('hostNextBtn');
+        btn.addEventListener('click', () => sendNextOnce(btn));
+        document.getElementById('endEarlyBtn').addEventListener('click', () => sock.send('host_end_now'));
+        return;
+      }
+
+      if (currentState.status === 'leaderboard') {
+        const lb = currentState.leaderboard;
+        const lbKey = `${currentState.questionIndex}_${lb.top5.map(x => `${x.id}:${x.points}:${x.disconnected ? 1 : 0}`).join(',')}`;
+
+        stage.innerHTML = `
+          <div class="question-stage-header">
+            <div>
+              <span class="badge">After Question ${currentState.questionIndex + 1} / ${currentState.totalQuestions}</span>
+              <h2 style="margin:0.5rem 0 0;">Top 5 Leaderboard</h2>
+            </div>
+            <span class="badge">${lb.totalParticipants} Participant${lb.totalParticipants === 1 ? '' : 's'}</span>
+          </div>
+          <div class="leaderboard-list">
+            ${lb.top5.map((p, idx) => `
+              <div class="lb-row rank-${p.rank}">
+                <div class="lb-left">
+                  <span class="lb-rank">${p.disconnected ? '&mdash;' : (emojis[p.rank] || `#${p.rank}`)}</span>
+                  <span class="lb-name">${escapeHtml(p.name)}</span>
+                </div>
+                <span id="lb_pts_${idx}" class="lb-points">${p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.prevPoints} pts`}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem;flex-wrap:wrap;gap:0.65rem;">
+            <button id="endEarlyBtn" type="button" class="btn btn-secondary">End Session</button>
+            <button id="hostNextBtn" type="button" class="btn btn-primary btn-lg">
+              ${lb.isFinalQuestion ? 'Finish &amp; View Results' : 'Next Question &rarr;'}
+            </button>
+          </div>
+        `;
+        const btn = document.getElementById('hostNextBtn');
+        btn.addEventListener('click', () => sendNextOnce(btn));
+        document.getElementById('endEarlyBtn').addEventListener('click', () => sock.send('host_end_now'));
+        if (lastLbKey !== lbKey) {
+          lastLbKey = lbKey;
+          animateTop5Points(lb.top5);
+        } else {
+          lb.top5.forEach((p, i) => {
+            const el = document.getElementById(`lb_pts_${i}`);
+            if (el) el.innerHTML = p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.points} pts`;
+          });
+        }
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "xyz.yourdomain.challenge",
+    "sha256_cert_fingerprints": [
+      "8B:2E:7B:37:2C:0A:AC:10:26:70:EE:6D:25:25:6F:F8:53:90:7F:1A:DB:43:13:C3:AC:B4:31:AC:27:02:12:DC"
+    ]
+  }
+}]

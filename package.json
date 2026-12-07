@@ -1,0 +1,14 @@
+{
+  "name": "kahoot-clone",
+  "version": "1.0.0",
+  "description": "Sleek monochrome real-time quiz platform",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.1",
+    "nodemailer": "^10.6.3",
+    "ws": "^8.18.0"
+  }
+}

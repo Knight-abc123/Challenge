@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Challenges</title>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/css/style.css?v=16" />
+</head>
+<body>
+  <header class="top-bar-wrap">
+    <div class="top-pill">
+      <div class="top-left">
+        <a href="/challenges" class="icon-btn" id="brandHomeBtn" aria-label="Home" title="Home">
+          <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </a>
+        <h1 class="top-title" id="mainTopTitle">Challenges</h1>
+      </div>
+      <div class="top-actions">
+        <button id="notifBellBtn" class="icon-btn" aria-label="Notifications" title="Notifications">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="notifBadge" class="notif-badge">0</span>
+        </button>
+        <a href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </a>
+        <div id="notifDropdown" class="notif-dropdown">
+          <div class="notif-header">
+            <span>Notifications</span>
+            <button id="notifClearBtn" type="button" class="btn btn-secondary btn-sm">Clear</button>
+          </div>
+          <div id="notifList" class="notif-list"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <div class="sub-toolbar">
+      <nav id="mainNavPills" class="nav-pills nav-pills-full">
+        <button type="button" class="nav-pill active" data-tab="challenges">All Challenges</button>
+        <button type="button" class="nav-pill" data-tab="archived">Archived</button>
+        <button type="button" class="nav-pill" data-tab="deleted">Deleted</button>
+        <button type="button" class="nav-pill" data-tab="leaderboard">Leaderboard</button>
+      </nav>
+    </div>
+
+    <div id="deletedWarningBanner" class="warning-banner" style="display:none;">
+      <span>Deleted challenges are permanently removed after 30 days.</span>
+    </div>
+
+    <div id="liveRejoinBanner" class="live-rejoin-banner" style="display:none;"></div>
+
+    <div class="workspace-layout">
+      <aside id="rosterSidebar" class="roster-sidebar">
+        <div class="roster-head">
+          <strong style="font-size:0.95rem;">Students (<span id="rosterCount">0</span>)</strong>
+          <button id="toggleRosterBtn" type="button" class="btn btn-secondary btn-sm">Minimize</button>
+        </div>
+        <div class="roster-body-anim">
+          <div class="roster-body-inner">
+            <div style="margin-top:0.75rem;padding:0.65rem 0.75rem;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);">Overall Class Points:</span>
+                <span id="teacherTotalPtsBadge" class="badge" style="font-weight:800;font-size:0.82rem;">0 pts</span>
+              </div>
+              <div style="font-size:0.72rem;color:var(--text-muted);margin-top:0.2rem;">Cumulative points earned by all students in your challenges.</div>
+            </div>
+
+            <div style="margin-top:0.75rem;">
+              <span class="field-label">Your 16-Character Teacher ID:</span>
+              <div class="link-copy-box" style="margin:0.25rem 0 0.65rem;">
+                <input id="teacherIdDisplay" type="text" readonly value="..." style="font-weight:700;font-size:0.78rem;letter-spacing:0.04em;" />
+                <button id="copyTeacherIdBtn" type="button" class="btn btn-primary btn-sm">Copy</button>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-top:0.65rem;">
+              <div style="flex:1;min-width:0;">
+                <select id="rosterGroupFilter" class="select-pill">
+                  <option value="all">All Students</option>
+                </select>
+              </div>
+              <button id="newGroupBtn" type="button" class="btn btn-secondary btn-sm" style="flex-shrink:0;">+ Group</button>
+            </div>
+            <div id="groupManageRow" style="display:none;gap:0.4rem;margin-top:0.5rem;">
+              <button id="editGroupMembersBtn" type="button" class="btn btn-secondary btn-sm" style="flex:1;">Edit Members</button>
+              <button id="deleteGroupBtn" type="button" class="btn btn-secondary btn-sm" style="color:#ef4444;border-color:rgba(239,68,68,0.4);">Delete Group</button>
+            </div>
+            <div id="rosterList" class="roster-list"></div>
+          </div>
+        </div>
+      </aside>
+
+      <section class="workspace-main">
+        <div id="challengesHeaderBar" class="challenges-header-bar">
+          <h2 id="sectionCountTitle" class="challenges-header-title">Your Challenges</h2>
+          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <div id="challengesSortWrap" class="sort-wrap">
+              <select id="sortSelect" class="select-pill" aria-label="Sort challenges">
+                <option value="created_desc">Date created (Newest)</option>
+                <option value="created_asc">Date created (Oldest)</option>
+                <option value="modified_desc">Last modified</option>
+                <option value="az">Alphabetical A-Z</option>
+                <option value="za">Alphabetical Z-A</option>
+              </select>
+            </div>
+
+            <button id="deleteAllBtn" type="button" class="btn btn-secondary btn-sm" style="display:none;">Delete all permanently</button>
+
+            <div id="lbControlsWrap" style="display:none;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+              <div id="lbSortPills" class="nav-pills">
+                <button type="button" class="nav-pill active" data-sort="points_desc">Highest Points</button>
+                <button type="button" class="nav-pill" data-sort="az">A-Z</button>
+                <button type="button" class="nav-pill" data-sort="za">Z-A</button>
+              </div>
+              <div id="lbGroupWrap" class="sort-wrap" style="display:none;min-width:10.5rem;">
+                <select id="lbGroupFilter" class="select-pill" aria-label="Filter leaderboard by group">
+                  <option value="all">All Students</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="gallery-stage">
+          <div id="mainContentArea" class="tab-swap-anim"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-left-links">
+        <span>v1.0.0</span>
+        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
+      </div>
+      <span class="footer-credit">Made by Knight (Eques)</span>
+      <div class="footer-controls">
+        <button id="scaleMinusBtn" class="ctrl-btn">-</button>
+        <button id="scalePlusBtn" class="ctrl-btn">+</button>
+        <button id="viewGridBtn" class="ctrl-btn" aria-label="Grid display">
+          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        </button>
+        <button id="viewMenuBtn" class="ctrl-btn" aria-label="Menu display">
+          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" fill="none" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Create or Import Choice Modal -->
+  <div id="createMenuModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:min(26rem,94vw);">
+      <h2 class="modal-title">New Challenge</h2>
+      <p class="modal-sub">Create a challenge from scratch or import a saved challenge (.json).</p>
+      <div style="display:flex;flex-direction:column;gap:0.65rem;">
+        <a href="/editor" class="btn btn-primary btn-lg" style="width:100%;">Create new challenge</a>
+        <button id="importChallengeBtn" type="button" class="btn btn-secondary btn-lg" style="width:100%;">Import challenge (.json)</button>
+      </div>
+      <input id="importChallengeInput" type="file" accept=".json,application/json" style="display:none;" />
+      <div class="modal-actions">
+        <button id="createMenuCancelBtn" type="button" class="btn btn-secondary btn-sm">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename Challenge Modal -->
+  <div id="renameChallengeModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:min(26rem,94vw);">
+      <h2 class="modal-title">Rename Challenge</h2>
+      <p class="modal-sub">Enter a new name for this challenge.</p>
+      <label class="field-label" for="renameChallengeInput">Challenge Name</label>
+      <input id="renameChallengeInput" type="text" maxlength="80" class="input-box" placeholder="Challenge name" />
+      <div class="modal-actions">
+        <button id="renameCancelBtn" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="renameSaveBtn" type="button" class="btn btn-primary">Save Name</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="actionModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2 id="modalGameTitle" class="modal-title">Challenge</h2>
+      <p class="modal-sub">Start a live session or modify this challenge.</p>
+      <label class="field-label">Access Type:</label>
+      <div id="modalVisSelector" class="visibility-pills">
+        <button type="button" class="vis-pill active" data-pub="0">Registered Students</button>
+        <button type="button" class="vis-pill" data-pub="1">Public Link + 6-Digit Code</button>
+      </div>
+      <div id="modalGroupWrap" style="display:none;margin-bottom:0.9rem;">
+        <label class="field-label" for="modalGroupSelect">Broadcast to Group:</label>
+        <select id="modalGroupSelect" class="input-box"></select>
+      </div>
+      <p id="liveConflictNote" class="modal-sub" style="display:none;color:var(--text);font-weight:600;"></p>
+      <div class="modal-actions">
+        <button id="modalCloseBtn" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="modalModifyBtn" type="button" class="btn btn-secondary">Modify</button>
+        <button id="modalStartBtn" type="button" class="btn btn-primary">Start the game</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="groupModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2 id="groupModalTitle" class="modal-title">Create Student Group</h2>
+      <label class="field-label" for="groupNameInput">Group Name</label>
+      <input id="groupNameInput" type="text" class="input-box" placeholder="e.g. Morning Class" />
+      <label class="field-label" style="margin-top:0.9rem;">Select Students to Include:</label>
+      <div id="groupStudentsChecklist" style="max-height:11.5rem;overflow-y:auto;display:flex;flex-direction:column;gap:0.5rem;"></div>
+      <div id="existingGroupsSection" style="display:none;margin-top:1rem;padding-top:0.9rem;border-top:1px solid var(--border);">
+        <span class="field-label">Existing Groups:</span>
+        <div id="existingGroupsList" style="display:flex;flex-direction:column;gap:0.4rem;max-height:9rem;overflow-y:auto;"></div>
+      </div>
+      <div class="modal-actions">
+        <button id="groupModalCancelBtn" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="groupModalSaveBtn" type="button" class="btn btn-primary">Save Group</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmDeleteAllModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2 class="modal-title">Delete All Permanently?</h2>
+      <p class="modal-sub">All items in Deleted will be permanently erased and cannot be recovered.</p>
+      <div class="modal-actions">
+        <button id="cancelDelAllBtn" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="confirmDelAllBtn" type="button" class="btn btn-primary">Delete All</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/common.js?v=16"></script>
+  <script>
+    const pathPart = location.pathname.replace(/\/+$/, '').slice(1);
+    const urlTab = new URLSearchParams(location.search).get('tab');
+    let activeTab = ['challenges', 'archived', 'deleted', 'leaderboard'].includes(urlTab)
+      ? urlTab
+      : (['archived', 'deleted', 'leaderboard'].includes(pathPart) ? pathPart : 'challenges');
+
+    let currentTeacher = null, challenges = [], archived = [], deleted = [], liveSummary = null, selectedChallenge = null, isPublicStart = false;
+    let sortMode = localStorage.getItem('challengesSort') || 'created_desc';
+    let lbSortMode = 'points_desc';
+    let rosterStudents = [], rosterGroups = [], blockedStudents = [], selectedRosterGroup = 'all', editingGroupId = null;
+    let currentViewMode = localStorage.getItem('viewMode') || 'grid';
+    let renamingChallengeId = null;
+
+    const mainNavPills = document.getElementById('mainNavPills');
+    const lbSortPills = document.getElementById('lbSortPills');
+    const mainContentArea = document.getElementById('mainContentArea');
+    const sectionCountTitle = document.getElementById('sectionCountTitle');
+    const sortSelect = document.getElementById('sortSelect');
+    const lbGroupFilter = document.getElementById('lbGroupFilter');
+    const lbGroupWrap = document.getElementById('lbGroupWrap');
+    const challengesSortWrap = document.getElementById('challengesSortWrap');
+    const lbControlsWrap = document.getElementById('lbControlsWrap');
+    const deleteAllBtn = document.getElementById('deleteAllBtn');
+    const deletedWarningBanner = document.getElementById('deletedWarningBanner');
+    const createMenuModal = document.getElementById('createMenuModal');
+    const importChallengeInput = document.getElementById('importChallengeInput');
+    const renameChallengeModal = document.getElementById('renameChallengeModal');
+    const renameChallengeInput = document.getElementById('renameChallengeInput');
+    const renameSaveBtn = document.getElementById('renameSaveBtn');
+    const actionModal = document.getElementById('actionModal'), modalGameTitle = document.getElementById('modalGameTitle');
+    const modalStartBtn = document.getElementById('modalStartBtn'), liveConflictNote = document.getElementById('liveConflictNote');
+    const modalGroupWrap = document.getElementById('modalGroupWrap'), modalGroupSelect = document.getElementById('modalGroupSelect');
+    const rosterSidebar = document.getElementById('rosterSidebar'), toggleRosterBtn = document.getElementById('toggleRosterBtn');
+    const rosterGroupFilter = document.getElementById('rosterGroupFilter'), rosterList = document.getElementById('rosterList');
+    const groupManageRow = document.getElementById('groupManageRow'), groupModal = document.getElementById('groupModal');
+    const confirmDeleteAllModal = document.getElementById('confirmDeleteAllModal');
+
+    // Floating fixed card menu on document.body so it never clips behind cards or footer on mobile
+    const floatingCardMenu = document.createElement('div');
+    floatingCardMenu.id = 'floatingCardMenu';
+    floatingCardMenu.className = 'card-dropdown';
+    document.body.appendChild(floatingCardMenu);
+    let activeMenuBtnId = null;
+
+    function closeFloatingCardMenu() {
+      floatingCardMenu.classList.remove('open');
+      activeMenuBtnId = null;
+    }
+
+    function openFloatingCardMenu(btnEl, itemsHtml, onItemClick) {
+      const id = btnEl.dataset.menuId;
+      if (floatingCardMenu.classList.contains('open') && activeMenuBtnId === id) {
+        closeFloatingCardMenu();
+        return;
+      }
+      activeMenuBtnId = id;
+      floatingCardMenu.innerHTML = itemsHtml;
+      floatingCardMenu.querySelectorAll('.card-dropdown-item').forEach(item => {
+        item.addEventListener('click', e => {
+          e.stopPropagation();
+          closeFloatingCardMenu();
+          onItemClick(item);
+        });
+      });
+
+      floatingCardMenu.style.visibility = 'hidden';
+      floatingCardMenu.classList.add('open');
+
+      const r = btnEl.getBoundingClientRect();
+      const menuW = Math.max(170, floatingCardMenu.offsetWidth || 175);
+      const menuH = floatingCardMenu.offsetHeight || 200;
+      const footerEl = document.querySelector('.site-footer');
+      const footerTop = footerEl ? footerEl.getBoundingClientRect().top : window.innerHeight;
+      const safeBottom = Math.min(window.innerHeight - 10, footerTop - 8);
+
+      let top;
+      if (r.bottom + 6 + menuH <= safeBottom) {
+        top = r.bottom + 6;
+        floatingCardMenu.style.transformOrigin = 'top right';
+      } else {
+        top = Math.max(12, r.top - menuH - 6);
+        floatingCardMenu.style.transformOrigin = 'bottom right';
+      }
+      const left = Math.max(12, Math.min(r.right - menuW, window.innerWidth - menuW - 12));
+      floatingCardMenu.style.top = top + 'px';
+      floatingCardMenu.style.left = left + 'px';
+      floatingCardMenu.style.right = 'auto';
+      floatingCardMenu.style.visibility = '';
+    }
+
+    document.addEventListener('click', e => {
+      if (!floatingCardMenu.contains(e.target) && !e.target.closest('.game-menu-btn')) {
+        closeFloatingCardMenu();
+      }
+    });
+    window.addEventListener('scroll', closeFloatingCardMenu, { passive: true });
+    window.addEventListener('resize', closeFloatingCardMenu);
+
+    // Rename challenge modal
+    function openRenameModal(ch) {
+      renamingChallengeId = ch.id;
+      renameChallengeInput.value = ch.name || '';
+      renameSaveBtn.disabled = !renameChallengeInput.value.trim();
+      renameChallengeModal.classList.add('open');
+      setTimeout(() => { renameChallengeInput.focus(); renameChallengeInput.select(); }, 50);
+    }
+
+    renameChallengeInput.addEventListener('input', () => {
+      renameSaveBtn.disabled = !renameChallengeInput.value.trim();
+    });
+    renameChallengeInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !renameSaveBtn.disabled) renameSaveBtn.click();
+    });
+    document.getElementById('renameCancelBtn').addEventListener('click', () => renameChallengeModal.classList.remove('open'));
+    renameChallengeModal.addEventListener('click', e => { if (e.target === renameChallengeModal) renameChallengeModal.classList.remove('open'); });
+
+    renameSaveBtn.addEventListener('click', async () => {
+      const newName = renameChallengeInput.value.trim().slice(0, 80);
+      if (!newName || !renamingChallengeId) return;
+      renameSaveBtn.disabled = true;
+      try {
+        const res = await fetch(`/api/challenges/${encodeURIComponent(renamingChallengeId)}/rename`, {
+          method: 'PATCH',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ name: newName })
+        });
+        const d = await res.json();
+        if (!res.ok) {
+          showToast(d.error || 'Could not rename challenge', true);
+          renameSaveBtn.disabled = false;
+          return;
+        }
+        renameChallengeModal.classList.remove('open');
+        showToast('Challenge renamed');
+        await Promise.all([loadChallenges(), loadArchived()]);
+        renderActiveTab(false);
+      } catch {
+        showToast('Network error', true);
+        renameSaveBtn.disabled = false;
+      }
+    });
+
+    // Export & Import JSON Challenges
+    function exportChallengeFile(ch) {
+      const payload = {
+        format: 'challenges-v1',
+        name: ch.name || 'Challenge',
+        questions: Array.isArray(ch.questions) ? ch.questions : []
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${String(ch.name || 'challenge').replace(/[^a-z0-9_-]+/gi, '_')}.json`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 400);
+      showToast('Challenge exported as .json');
+    }
+
+    document.getElementById('createMenuCancelBtn').addEventListener('click', () => createMenuModal.classList.remove('open'));
+    createMenuModal.addEventListener('click', e => { if (e.target === createMenuModal) createMenuModal.classList.remove('open'); });
+    document.getElementById('importChallengeBtn').addEventListener('click', () => {
+      importChallengeInput.value = '';
+      importChallengeInput.click();
+    });
+    importChallengeInput.addEventListener('change', async () => {
+      const file = importChallengeInput.files && importChallengeInput.files[0];
+      if (!file) return;
+      try {
+        const raw = await file.text();
+        const parsed = JSON.parse(raw);
+        const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed && parsed.questions) ? parsed.questions : null);
+        if (!rawList || rawList.length < 1) {
+          showToast('Invalid challenge JSON: no questions found.', true);
+          return;
+        }
+        const cleanQuestions = rawList.map((q, i) => {
+          if (!q || typeof q !== 'object') return null;
+          const ch = q.choices && typeof q.choices === 'object' ? q.choices : {};
+          const choices = {
+            A: String(ch.A ?? '').trim(),
+            B: String(ch.B ?? '').trim(),
+            C: String(ch.C ?? '').trim(),
+            D: String(ch.D ?? '').trim()
+          };
+          const filled = ['A', 'B', 'C', 'D'].filter(k => choices[k] !== '');
+          if (!q.text || filled.length < 2) return null;
+          return {
+            id: `q_${Date.now().toString(36)}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+            text: String(q.text).trim(),
+            choices,
+            correct: filled.includes(q.correct) ? q.correct : filled[0],
+            maxPoints: Math.max(1, parseInt(q.maxPoints, 10) || (q.isDouble ? 2000 : 1000)),
+            duration: Math.max(3, Math.min(300, parseInt(q.duration, 10) || 20)),
+            isDouble: Boolean(q.isDouble)
+          };
+        }).filter(Boolean);
+
+        if (cleanQuestions.length < 1) {
+          showToast('Invalid challenge JSON: each question needs text and at least 2 choices.', true);
+          return;
+        }
+        const fallbackName = file.name.replace(/\.json$/i, '').trim() || 'Imported Challenge';
+        const cleanName = String((!Array.isArray(parsed) && parsed.name) ? parsed.name : fallbackName).trim();
+        sessionStorage.setItem('importedChallengeDraft', JSON.stringify({ name: cleanName, questions: cleanQuestions }));
+        createMenuModal.classList.remove('open');
+        window.location.href = '/editor?imported=1';
+      } catch {
+        showToast('Could not parse JSON file.', true);
+      }
+    });
+
+    sortSelect.value = sortMode;
+    initCustomSelect(sortSelect);
+    initCustomSelect(rosterGroupFilter);
+    initCustomSelect(modalGroupSelect, { isBox: true });
+    initCustomSelect(lbGroupFilter);
+
+    initDisplayControls(mode => {
+      currentViewMode = mode;
+      const g = mainContentArea.querySelector('.challenges-grid');
+      if (g) g.classList.toggle('menu-mode', mode === 'menu');
+    });
+
+    let notifCtrl = null;
+    initNotifications().then(ctrl => { notifCtrl = ctrl; });
+
+    function applyRosterMinState() {
+      const min = localStorage.getItem('rosterMinimized') === '1';
+      rosterSidebar.classList.toggle('minimized', min);
+      toggleRosterBtn.textContent = min ? 'Expand' : 'Minimize';
+    }
+    applyRosterMinState();
+    toggleRosterBtn.addEventListener('click', () => {
+      localStorage.setItem('rosterMinimized', rosterSidebar.classList.contains('minimized') ? '0' : '1');
+      applyRosterMinState();
+    });
+
+    document.getElementById('copyTeacherIdBtn').addEventListener('click', async () => {
+      const inp = document.getElementById('teacherIdDisplay'); inp.select();
+      try { await navigator.clipboard.writeText(inp.value); } catch { document.execCommand('copy'); }
+      showToast('16-character Teacher ID copied!');
+    });
+
+    function syncModalGroupUI() {
+      if (!isPublicStart && rosterGroups.length > 0) {
+        modalGroupSelect.innerHTML = '<option value="all">All Registered Students</option>' +
+          rosterGroups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
+        modalGroupSelect.value = 'all';
+        modalGroupWrap.style.display = 'block';
+        initCustomSelect(modalGroupSelect, { isBox: true });
+      } else {
+        modalGroupWrap.style.display = 'none';
+        modalGroupSelect.innerHTML = '';
+        initCustomSelect(modalGroupSelect, { isBox: true });
+      }
+    }
+
+    async function deleteGroupById(groupId) {
+      const res = await fetch(`/api/teacher/groups/${encodeURIComponent(groupId)}`, { method: 'DELETE', headers: authHeaders() });
+      if (!res.ok) return;
+      const d = await res.json();
+      rosterGroups = d.groups || [];
+      if (selectedRosterGroup === groupId) selectedRosterGroup = 'all';
+      showToast('Group deleted');
+      renderRoster();
+      syncModalGroupUI();
+      if (groupModal.classList.contains('open')) renderExistingGroupsInModal();
+      if (activeTab === 'leaderboard') renderActiveTab(false);
+    }
+
+    async function loadRoster() {
+      const res = await fetch('/api/teacher/roster', { headers: authHeaders() }); if (!res.ok) return;
+      const d = await res.json();
+      rosterStudents = d.students || []; rosterGroups = d.groups || []; blockedStudents = d.blocked || [];
+      if (d.teacherCode) document.getElementById('teacherIdDisplay').value = d.teacherCode;
+      const totalPtsBadge = document.getElementById('teacherTotalPtsBadge');
+      if (totalPtsBadge) totalPtsBadge.textContent = `${d.totalClassPoints || 0} pts`;
+      renderRoster();
+      syncModalGroupUI();
+      if (activeTab === 'leaderboard') renderActiveTab(false);
+    }
+
+    function renderRoster() {
+      document.getElementById('rosterCount').textContent = rosterStudents.length;
+      const prevVal = selectedRosterGroup;
+      let optsHtml = `<option value="all">All Students</option>` +
+        rosterGroups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
+      if (blockedStudents.length > 0) {
+        optsHtml += `<option value="__blocked__">Blocked (${blockedStudents.length})</option>`;
+      }
+      rosterGroupFilter.innerHTML = optsHtml;
+
+      if (prevVal === '__blocked__' && blockedStudents.length > 0) {
+        rosterGroupFilter.value = '__blocked__';
+      } else if (prevVal !== 'all' && rosterGroups.some(g => g.id === prevVal)) {
+        rosterGroupFilter.value = prevVal;
+      } else {
+        selectedRosterGroup = 'all';
+        rosterGroupFilter.value = 'all';
+      }
+      initCustomSelect(rosterGroupFilter);
+
+      groupManageRow.style.display = (selectedRosterGroup !== 'all' && selectedRosterGroup !== '__blocked__') ? 'flex' : 'none';
+
+      if (selectedRosterGroup === '__blocked__') {
+        rosterList.innerHTML = blockedStudents.map(s => `
+          <div class="roster-item" data-sid="${escapeHtml(s.studentId)}" style="cursor:pointer;" title="View student history">
+            <div style="min-width:0;"><div style="font-weight:700;font-size:0.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.name)}</div><div style="font-size:0.76rem;color:#ef4444;">Blocked &bull; Tap for history</div></div>
+            <button type="button" class="btn btn-secondary btn-sm unblock-st-btn" data-sid="${escapeHtml(s.studentId)}">Unblock</button>
+          </div>`).join('');
+        rosterList.querySelectorAll('.roster-item').forEach(item => item.addEventListener('click', () => {
+          window.location.href = `/history?studentId=${encodeURIComponent(item.dataset.sid)}`;
+        }));
+        rosterList.querySelectorAll('.unblock-st-btn').forEach(btn => btn.addEventListener('click', async e => {
+          e.stopPropagation();
+          await fetch(`/api/teacher/block/${encodeURIComponent(btn.dataset.sid)}`, { method: 'DELETE', headers: authHeaders() });
+          showToast('Student unblocked'); loadRoster();
+        }));
+        return;
+      }
+
+      let list = rosterStudents;
+      if (selectedRosterGroup !== 'all') {
+        const grp = rosterGroups.find(g => g.id === selectedRosterGroup);
+        const set = new Set(grp ? grp.studentIds : []);
+        list = rosterStudents.filter(s => set.has(s.studentId));
+      }
+      if (list.length === 0) { rosterList.innerHTML = '<div style="text-align:center;padding:1.1rem 0.5rem;color:var(--text-muted);font-size:0.84rem;">No students in this view.</div>'; return; }
+      rosterList.innerHTML = list.map(s => `
+        <div class="roster-item" data-sid="${escapeHtml(s.studentId)}" style="cursor:pointer;" title="View student history">
+          <div style="min-width:0;"><div style="font-weight:700;font-size:0.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.name)}</div><div style="font-size:0.76rem;color:var(--text-muted);">${s.points || 0} pts (with you) &bull; Tap for history</div></div>
+          <button type="button" class="btn btn-secondary btn-sm remove-st-btn" data-sid="${escapeHtml(s.studentId)}">Remove</button>
+        </div>`).join('');
+      rosterList.querySelectorAll('.roster-item').forEach(item => item.addEventListener('click', () => {
+        window.location.href = `/history?studentId=${encodeURIComponent(item.dataset.sid)}`;
+      }));
+      rosterList.querySelectorAll('.remove-st-btn').forEach(btn => btn.addEventListener('click', async e => {
+        e.stopPropagation();
+        await fetch(`/api/teacher/students/${encodeURIComponent(btn.dataset.sid)}`, { method: 'DELETE', headers: authHeaders() });
+        showToast('Student removed'); loadRoster();
+      }));
+    }
+    rosterGroupFilter.addEventListener('change', () => { selectedRosterGroup = rosterGroupFilter.value; renderRoster(); });
+
+    function renderExistingGroupsInModal() {
+      const sec = document.getElementById('existingGroupsSection');
+      const listEl = document.getElementById('existingGroupsList');
+      if (rosterGroups.length === 0) {
+        sec.style.display = 'none';
+        return;
+      }
+      sec.style.display = 'block';
+      listEl.innerHTML = rosterGroups.map(g => `
+        <div class="roster-item" style="padding:0.5rem 0.65rem;">
+          <span style="font-weight:600;font-size:0.85rem;">${escapeHtml(g.name)} (${(g.studentIds || []).length})</span>
+          <div style="display:flex;gap:0.4rem;">
+            <button type="button" class="btn btn-secondary btn-sm modal-edit-grp" data-gid="${escapeHtml(g.id)}">Edit</button>
+            <button type="button" class="btn btn-secondary btn-sm modal-del-grp" data-gid="${escapeHtml(g.id)}" style="color:#ef4444;border-color:rgba(239,68,68,0.4);">Delete</button>
+          </div>
+        </div>
+      `).join('');
+      listEl.querySelectorAll('.modal-edit-grp').forEach(b => b.addEventListener('click', () => {
+        const g = rosterGroups.find(x => x.id === b.dataset.gid);
+        if (g) openGroupModal(g);
+      }));
+      listEl.querySelectorAll('.modal-del-grp').forEach(b => b.addEventListener('click', () => deleteGroupById(b.dataset.gid)));
+    }
+
+    function openGroupModal(existingGroup = null) {
+      editingGroupId = existingGroup ? existingGroup.id : null;
+      document.getElementById('groupModalTitle').textContent = existingGroup ? 'Edit Group' : 'Create Student Group';
+      document.getElementById('groupNameInput').value = existingGroup ? existingGroup.name : '';
+      const checkedSet = new Set(existingGroup ? existingGroup.studentIds : []);
+      document.getElementById('groupStudentsChecklist').innerHTML = rosterStudents.length === 0
+        ? '<div style="color:var(--text-muted);font-size:0.86rem;">No students registered with you yet.</div>'
+        : rosterStudents.map(s => `<label style="display:flex;align-items:center;gap:0.65rem;padding:0.5rem 0.65rem;border-radius:0.65rem;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;"><input type="checkbox" class="grp-st-chk" value="${escapeHtml(s.studentId)}" ${checkedSet.has(s.studentId) ? 'checked' : ''} /><span style="font-weight:600;font-size:0.88rem;">${escapeHtml(s.name)}</span></label>`).join('');
+      renderExistingGroupsInModal();
+      groupModal.classList.add('open');
+    }
+
+    document.getElementById('newGroupBtn').addEventListener('click', () => openGroupModal(null));
+    document.getElementById('editGroupMembersBtn').addEventListener('click', () => { const g = rosterGroups.find(x => x.id === selectedRosterGroup); if (g) openGroupModal(g); });
+    document.getElementById('deleteGroupBtn').addEventListener('click', () => {
+      if (selectedRosterGroup !== 'all' && selectedRosterGroup !== '__blocked__') deleteGroupById(selectedRosterGroup);
+    });
+    document.getElementById('groupModalCancelBtn').addEventListener('click', () => groupModal.classList.remove('open'));
+    groupModal.addEventListener('click', e => { if (e.target === groupModal) groupModal.classList.remove('open'); });
+    document.getElementById('groupModalSaveBtn').addEventListener('click', async () => {
+      const name = document.getElementById('groupNameInput').value.trim(); if (!name) { showToast('Enter a group name'); return; }
+      const studentIds = Array.from(document.querySelectorAll('.grp-st-chk:checked')).map(c => c.value);
+      const url = editingGroupId ? `/api/teacher/groups/${encodeURIComponent(editingGroupId)}` : '/api/teacher/groups';
+      const d = await (await fetch(url, { method: editingGroupId ? 'PUT' : 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ name, studentIds }) })).json();
+      if (d.group) selectedRosterGroup = d.group.id; groupModal.classList.remove('open'); loadRoster();
+    });
+
+    function getSortedChallenges(list) {
+      const arr = [...list];
+      if (sortMode === 'created_asc') return arr.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      if (sortMode === 'modified_desc') return arr.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      if (sortMode === 'az') return arr.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      if (sortMode === 'za') return arr.sort((a, b) => String(b.name).localeCompare(String(a.name)));
+      return arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    function daysLeftLabel(deletedAt) {
+      const rem = (30 * 24 * 60 * 60 * 1000) - (Date.now() - (deletedAt || Date.now()));
+      const days = Math.max(0, Math.ceil(rem / (24 * 60 * 60 * 1000)));
+      return `${days} day${days === 1 ? '' : 's'} left`;
+    }
+
+    function animateContentSwap() {
+      mainContentArea.classList.remove('tab-swap-anim');
+      void mainContentArea.offsetWidth;
+      mainContentArea.classList.add('tab-swap-anim');
+    }
+
+    function renderLiveBanner() {
+      const b = document.getElementById('liveRejoinBanner');
+      if (!b) return;
+      if (liveSummary) {
+        b.style.display = 'flex';
+        b.innerHTML = `<div><span class="badge badge-live">Live</span> <strong style="margin-left:0.5rem;">${escapeHtml(liveSummary.challengeName)}</strong></div><a href="/host?session=${encodeURIComponent(liveSummary.sessionId)}" class="btn btn-primary btn-sm">Rejoin Host</a>`;
+      } else {
+        b.style.display = 'none';
+      }
+    }
+
+    function renderActiveTab(withAnim = true) {
+      closeFloatingCardMenu();
+      renderLiveBanner();
+      if (withAnim) animateContentSwap();
+
+      const titles = { challenges: 'Challenges', archived: 'Archived', deleted: 'Deleted', leaderboard: 'Leaderboard' };
+      document.getElementById('mainTopTitle').textContent = titles[activeTab] || 'Challenges';
+      document.title = titles[activeTab] || 'Challenges';
+
+      mainNavPills.querySelectorAll('.nav-pill').forEach(p => p.classList.toggle('active', p.dataset.tab === activeTab));
+      moveGlideIndicator(mainNavPills);
+
+      challengesSortWrap.style.display = activeTab === 'challenges' ? 'block' : 'none';
+      deleteAllBtn.style.display = activeTab === 'deleted' ? 'inline-flex' : 'none';
+      deletedWarningBanner.style.display = activeTab === 'deleted' ? 'flex' : 'none';
+      lbControlsWrap.style.display = activeTab === 'leaderboard' ? 'flex' : 'none';
+      const showViewBtns = activeTab !== 'leaderboard';
+      document.getElementById('viewGridBtn').style.display = showViewBtns ? 'inline-flex' : 'none';
+      document.getElementById('viewMenuBtn').style.display = showViewBtns ? 'inline-flex' : 'none';
+
+      if (activeTab === 'challenges') {
+        sectionCountTitle.textContent = `Your Challenges (${challenges.length})`;
+        const menuClass = currentViewMode === 'menu' ? 'menu-mode' : '';
+        const addHtml = `<button type="button" id="createOrImportBtn" class="add-card" title="Create or import challenge"><div class="add-card-icon">+</div><div class="add-card-label">Create challenge</div></button>`;
+        const cardsHtml = getSortedChallenges(challenges).map(ch => {
+          const isLive = liveSummary && liveSummary.challengeId === ch.id;
+          const qCount = Array.isArray(ch.questions) ? ch.questions.length : 0;
+          return `<div class="game-card" data-id="${escapeHtml(ch.id)}"><div class="game-card-top"><div class="game-badges">${isLive ? '<span class="badge badge-live">Live</span>' : ''}</div><button type="button" class="game-menu-btn" data-menu-id="${escapeHtml(ch.id)}">${ICONS.dots}</button></div><div class="game-card-body"><div class="game-card-title" style="font-size:${getDynamicFontSize(ch.name, 'card')};">${escapeHtml(ch.name)}</div><div class="game-card-meta">${qCount} question${qCount === 1 ? '' : 's'}</div></div><div class="game-card-footer"><span style="font-size:0.74rem;color:var(--text-muted);">${new Date(ch.updatedAt || ch.createdAt).toLocaleDateString()}</span><button type="button" class="btn btn-secondary btn-sm results-btn" data-results-id="${escapeHtml(ch.id)}">Results</button></div></div>`;
+        }).join('');
+        mainContentArea.innerHTML = `<div class="challenges-grid ${menuClass}">${addHtml + cardsHtml}</div>`;
+        document.getElementById('createOrImportBtn').addEventListener('click', () => createMenuModal.classList.add('open'));
+        const gridEl = mainContentArea.querySelector('.challenges-grid');
+
+        gridEl.querySelectorAll('.game-menu-btn').forEach(btn => btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const id = btn.dataset.menuId;
+          const itemsHtml = `
+            <button type="button" class="card-dropdown-item" data-act="edit" data-id="${escapeHtml(id)}">Edit</button>
+            <button type="button" class="card-dropdown-item" data-act="rename" data-id="${escapeHtml(id)}">Rename</button>
+            <button type="button" class="card-dropdown-item" data-act="export" data-id="${escapeHtml(id)}">Export (.json)</button>
+            <button type="button" class="card-dropdown-item" data-act="archive" data-id="${escapeHtml(id)}">Archive</button>
+            <button type="button" class="card-dropdown-item" data-act="delete" data-id="${escapeHtml(id)}" style="color:#ef4444;">Delete</button>
+          `;
+          openFloatingCardMenu(btn, itemsHtml, async item => {
+            const act = item.dataset.act;
+            if (act === 'edit') {
+              window.location.href = `/editor?id=${encodeURIComponent(id)}`;
+            } else if (act === 'rename') {
+              const ch = challenges.find(c => c.id === id);
+              if (ch) openRenameModal(ch);
+            } else if (act === 'export') {
+              const ch = challenges.find(c => c.id === id);
+              if (ch) exportChallengeFile(ch);
+            } else {
+              const res = await fetch(`/api/challenges/${encodeURIComponent(id)}/${act}`, { method: 'POST', headers: authHeaders() });
+              if (!res.ok) { showToast((await res.json()).error || 'Error', true); return; }
+              showToast(act === 'archive' ? 'Moved to Archived' : 'Moved to Deleted');
+              await Promise.all([loadChallenges(), loadArchived(), loadDeleted()]);
+              renderActiveTab(false);
+            }
+          });
+        }));
+
+        gridEl.querySelectorAll('.results-btn').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); window.location.href = `/results?id=${encodeURIComponent(btn.dataset.resultsId)}`; }));
+        gridEl.querySelectorAll('.game-card').forEach(card => card.addEventListener('click', () => {
+          const ch = challenges.find(c => c.id === card.dataset.id); if (!ch) return;
+          if (liveSummary && liveSummary.challengeId === ch.id) { window.location.href = `/host?session=${encodeURIComponent(liveSummary.sessionId)}`; return; }
+          selectedChallenge = ch; isPublicStart = false; modalGameTitle.textContent = ch.name;
+          document.querySelectorAll('#modalVisSelector .vis-pill').forEach(p => p.classList.toggle('active', p.dataset.pub === '0'));
+          syncModalGroupUI();
+          const busy = liveSummary && liveSummary.challengeId !== ch.id;
+          liveConflictNote.style.display = busy ? 'block' : 'none'; liveConflictNote.textContent = busy ? `"${liveSummary.challengeName}" is currently Live.` : '';
+          modalStartBtn.disabled = Boolean(busy); actionModal.classList.add('open');
+        }));
+        return;
+      }
+
+      if (activeTab === 'archived') {
+        sectionCountTitle.textContent = `Archived Challenges (${archived.length})`;
+        const menuClass = currentViewMode === 'menu' ? 'menu-mode' : '';
+        if (archived.length === 0) {
+          mainContentArea.innerHTML = `<div class="panel-card"><div class="empty-state">No archived challenges.</div></div>`;
+          return;
+        }
+        mainContentArea.innerHTML = `<div class="challenges-grid ${menuClass}">${archived.map(ch => {
+          const qCount = Array.isArray(ch.questions) ? ch.questions.length : 0;
+          return `<div class="game-card" style="cursor:default;"><div class="game-card-top"><div class="game-badges"><span class="badge">Archived</span></div><button type="button" class="game-menu-btn" data-menu-id="${escapeHtml(ch.id)}">${ICONS.dots}</button></div><div class="game-card-body"><div class="game-card-title" style="font-size:${getDynamicFontSize(ch.name, 'card')};">${escapeHtml(ch.name)}</div><div class="game-card-meta">${qCount} question${qCount === 1 ? '' : 's'}</div></div><div class="game-card-footer"><span style="font-size:0.74rem;color:var(--text-muted);">${new Date(ch.archivedAt || Date.now()).toLocaleDateString()}</span></div></div>`;
+        }).join('')}</div>`;
+        const gridEl = mainContentArea.querySelector('.challenges-grid');
+        gridEl.querySelectorAll('.game-menu-btn').forEach(btn => btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const id = btn.dataset.menuId;
+          const itemsHtml = `
+            <button type="button" class="card-dropdown-item" data-act="restore" data-id="${escapeHtml(id)}">Move out of Archived</button>
+            <button type="button" class="card-dropdown-item" data-act="rename" data-id="${escapeHtml(id)}">Rename</button>
+            <button type="button" class="card-dropdown-item" data-act="export" data-id="${escapeHtml(id)}">Export (.json)</button>
+            <button type="button" class="card-dropdown-item" data-act="delete" data-id="${escapeHtml(id)}" style="color:#ef4444;">Delete</button>
+          `;
+          openFloatingCardMenu(btn, itemsHtml, async item => {
+            const act = item.dataset.act;
+            if (act === 'rename') { const ch = archived.find(c => c.id === id); if (ch) openRenameModal(ch); return; }
+            if (act === 'export') { const ch = archived.find(c => c.id === id); if (ch) exportChallengeFile(ch); return; }
+            await fetch(`/api/archived/${encodeURIComponent(id)}/${act}`, { method: 'POST', headers: authHeaders() });
+            showToast(act === 'restore' ? 'Restored to Challenges' : 'Moved to Deleted');
+            await Promise.all([loadChallenges(), loadArchived(), loadDeleted()]);
+            renderActiveTab(false);
+          });
+        }));
+        return;
+      }
+
+      if (activeTab === 'deleted') {
+        sectionCountTitle.textContent = `Deleted Challenges (${deleted.length})`;
+        const menuClass = currentViewMode === 'menu' ? 'menu-mode' : '';
+        deleteAllBtn.disabled = deleted.length === 0;
+        if (deleted.length === 0) {
+          mainContentArea.innerHTML = `<div class="panel-card"><div class="empty-state">Trash is empty.</div></div>`;
+          return;
+        }
+        mainContentArea.innerHTML = `<div class="challenges-grid ${menuClass}">${deleted.map(ch => {
+          const qCount = Array.isArray(ch.questions) ? ch.questions.length : 0;
+          return `<div class="game-card" style="cursor:default;"><div class="game-card-top"><div class="game-badges"><span class="badge">${daysLeftLabel(ch.deletedAt)}</span></div><button type="button" class="game-menu-btn" data-menu-id="${escapeHtml(ch.id)}">${ICONS.dots}</button></div><div class="game-card-body"><div class="game-card-title" style="font-size:${getDynamicFontSize(ch.name, 'card')};">${escapeHtml(ch.name)}</div><div class="game-card-meta">${qCount} question${qCount === 1 ? '' : 's'}</div></div><div class="game-card-footer"><span style="font-size:0.74rem;color:var(--text-muted);">Deleted ${new Date(ch.deletedAt || Date.now()).toLocaleDateString()}</span></div></div>`;
+        }).join('')}</div>`;
+        const gridEl = mainContentArea.querySelector('.challenges-grid');
+        gridEl.querySelectorAll('.game-menu-btn').forEach(btn => btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const id = btn.dataset.menuId;
+          const itemsHtml = `
+            <button type="button" class="card-dropdown-item" data-act="restore" data-id="${escapeHtml(id)}">Restore</button>
+            <button type="button" class="card-dropdown-item" data-act="perm_delete" data-id="${escapeHtml(id)}" style="color:#ef4444;">Delete permanently</button>
+          `;
+          openFloatingCardMenu(btn, itemsHtml, async item => {
+            const act = item.dataset.act;
+            if (act === 'restore') {
+              await fetch(`/api/deleted/${encodeURIComponent(id)}/restore`, { method: 'POST', headers: authHeaders() });
+              showToast('Challenge restored');
+            } else {
+              await fetch(`/api/deleted/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders() });
+              showToast('Deleted permanently');
+            }
+            await Promise.all([loadChallenges(), loadDeleted()]);
+            renderActiveTab(false);
+          });
+        }));
+        return;
+      }
+
+      if (activeTab === 'leaderboard') {
+        sectionCountTitle.textContent = 'Class Leaderboard';
+        const prevLbGrp = lbGroupFilter.value;
+        if (rosterGroups.length > 0) {
+          lbGroupWrap.style.display = 'block';
+          lbGroupFilter.innerHTML = '<option value="all">All Students</option>' + rosterGroups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
+          lbGroupFilter.value = (prevLbGrp !== 'all' && rosterGroups.some(g => g.id === prevLbGrp)) ? prevLbGrp : 'all';
+          initCustomSelect(lbGroupFilter);
+        } else {
+          lbGroupWrap.style.display = 'none';
+          lbGroupFilter.innerHTML = '<option value="all">All Students</option>';
+          lbGroupFilter.value = 'all';
+        }
+        moveGlideIndicator(lbSortPills);
+
+        const g = rosterGroups.length > 0 ? rosterGroups.find(x => x.id === lbGroupFilter.value) : null;
+        const filtered = (g ? rosterStudents.filter(s => (g.studentIds || []).includes(s.studentId)) : [...rosterStudents])
+          .sort((a, b) => (b.points || 0) - (a.points || 0))
+          .map((s, idx) => ({ ...s, pointsRank: idx + 1 }));
+
+        const sorted = [...filtered];
+        if (lbSortMode === 'az') sorted.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        else if (lbSortMode === 'za') sorted.sort((a, b) => String(b.name).localeCompare(String(a.name)));
+
+        const emojis = { 1: String.fromCodePoint(0x1F947), 2: String.fromCodePoint(0x1F948), 3: String.fromCodePoint(0x1F949) };
+        const titleSuffix = g ? ` - ${g.name}` : '';
+        mainContentArea.innerHTML = `
+          <section class="panel-card">
+            <div class="panel-title-row">
+              <h2 class="panel-title">${escapeHtml((currentTeacher && currentTeacher.name) || 'Class')} Leaderboard${escapeHtml(titleSuffix)}</h2>
+              <span class="badge">${sorted.length} Students</span>
+            </div>
+            ${sorted.length === 0 ? '<div class="empty-state">No students on this leaderboard yet.</div>' : `
+              <div class="leaderboard-list">
+                ${sorted.map(s => `
+                  <div class="lb-row rank-${s.pointsRank}" style="cursor:pointer;" data-sid="${escapeHtml(s.studentId)}">
+                    <div class="lb-left">
+                      <span class="lb-rank">${emojis[s.pointsRank] || '#' + s.pointsRank}</span>
+                      <span class="lb-name">${escapeHtml(s.name)}</span>
+                    </div>
+                    <span class="lb-points">${s.points || 0} pts</span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+        `;
+        mainContentArea.querySelectorAll('.lb-row[data-sid]').forEach(row => {
+          row.addEventListener('click', () => {
+            window.location.href = `/history?studentId=${encodeURIComponent(row.dataset.sid)}`;
+          });
+        });
+      }
+    }
+
+    function switchTab(tab) {
+      if (activeTab === tab) return;
+      activeTab = tab;
+      history.replaceState(null, '', '/' + tab);
+      renderActiveTab(true);
+    }
+
+    mainNavPills.querySelectorAll('.nav-pill').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.getElementById('brandHomeBtn').addEventListener('click', e => {
+      e.preventDefault();
+      switchTab('challenges');
+    });
+
+    lbSortPills.querySelectorAll('.nav-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        lbSortMode = btn.dataset.sort;
+        lbSortPills.querySelectorAll('.nav-pill').forEach(x => x.classList.toggle('active', x === btn));
+        moveGlideIndicator(lbSortPills);
+        renderActiveTab(false);
+      });
+    });
+    lbGroupFilter.addEventListener('change', () => renderActiveTab(false));
+
+    window.addEventListener('resize', () => {
+      moveGlideIndicator(mainNavPills);
+      moveGlideIndicator(lbSortPills);
+    });
+
+    document.querySelectorAll('#modalVisSelector .vis-pill').forEach(btn => btn.addEventListener('click', () => {
+      isPublicStart = btn.dataset.pub === '1';
+      document.querySelectorAll('#modalVisSelector .vis-pill').forEach(p => p.classList.toggle('active', p === btn));
+      syncModalGroupUI();
+    }));
+    document.getElementById('modalCloseBtn').addEventListener('click', () => actionModal.classList.remove('open'));
+    actionModal.addEventListener('click', e => { if (e.target === actionModal) actionModal.classList.remove('open'); });
+    document.getElementById('modalModifyBtn').addEventListener('click', () => { if (selectedChallenge) window.location.href = `/editor?id=${encodeURIComponent(selectedChallenge.id)}`; });
+    modalStartBtn.addEventListener('click', async () => {
+      if (!selectedChallenge) return; modalStartBtn.disabled = true;
+      const groupId = (!isPublicStart && rosterGroups.length > 0 && modalGroupSelect.value !== 'all') ? modalGroupSelect.value : null;
+      const res = await fetch('/api/live/start', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ challengeId: selectedChallenge.id, isPublic: isPublicStart, groupId }) });
+      const data = await res.json();
+      if (!res.ok) { showToast(data.error || 'Error', true); modalStartBtn.disabled = false; return; }
+      window.location.href = `/host?session=${encodeURIComponent(data.live.sessionId)}`;
+    });
+
+    sortSelect.addEventListener('change', () => { sortMode = sortSelect.value; localStorage.setItem('challengesSort', sortMode); renderActiveTab(false); });
+
+    deleteAllBtn.addEventListener('click', () => { if (deleted.length > 0) confirmDeleteAllModal.classList.add('open'); });
+    document.getElementById('cancelDelAllBtn').addEventListener('click', () => confirmDeleteAllModal.classList.remove('open'));
+    confirmDeleteAllModal.addEventListener('click', e => { if (e.target === confirmDeleteAllModal) confirmDeleteAllModal.classList.remove('open'); });
+    document.getElementById('confirmDelAllBtn').addEventListener('click', async () => {
+      await fetch('/api/deleted', { method: 'DELETE', headers: authHeaders() });
+      confirmDeleteAllModal.classList.remove('open');
+      showToast('All deleted challenges removed permanently');
+      await loadDeleted();
+      renderActiveTab(false);
+    });
+
+    async function loadChallenges() {
+      const d = await (await fetch('/api/challenges', { headers: authHeaders() })).json();
+      challenges = d.challenges || []; liveSummary = d.live || null;
+      if (Array.isArray(d.groups)) rosterGroups = d.groups;
+    }
+    async function loadArchived() {
+      const d = await (await fetch('/api/archived', { headers: authHeaders() })).json();
+      archived = d.archived || [];
+    }
+    async function loadDeleted() {
+      const d = await (await fetch('/api/deleted', { headers: authHeaders() })).json();
+      deleted = d.deleted || [];
+    }
+
+    requireTeacherAuth().then(async u => {
+      if (!u) return;
+      currentTeacher = u;
+      document.getElementById('teacherIdDisplay').value = u.teacherCode || '';
+      await Promise.all([loadChallenges(), loadArchived(), loadDeleted(), loadRoster()]);
+      renderActiveTab(false);
+    });
+
+    const sock = createSocketClient({
+      onOpen() { sock.send('register_teacher', { token: localStorage.getItem('authToken') }); },
+      onMessage(type, payload) {
+        if (type === 'live_status') { liveSummary = payload; renderLiveBanner(); if (activeTab === 'challenges') renderActiveTab(false); }
+        else if (type === 'challenges_updated') { challenges = payload.challenges || []; if (activeTab === 'challenges') renderActiveTab(false); }
+        else if (type === 'roster_updated') { loadRoster(); }
+        else if (type === 'notifications_updated' && notifCtrl) { notifCtrl.renderNotifications(payload); }
+      }
+    });
+  </script>
+</body>
+</html>

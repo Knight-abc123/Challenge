@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Challenges</title>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/css/style.css?v=16" />
+</head>
+<body>
+  <header class="top-bar-wrap">
+    <div class="top-pill">
+      <div class="top-left">
+        <a href="/?choose=1" id="authHomeBtn" class="icon-btn" aria-label="Home" title="Choose Role">
+          <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </a>
+        <h1 class="top-title" id="authTopTitle">Challenges</h1>
+      </div>
+      <div class="top-actions">
+        <button id="switchRoleBtn" type="button" class="btn btn-secondary btn-sm" style="display:none;">Switch Role</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container" style="gap:1.15rem;justify-content:center;">
+    <!-- Step 1: Role Choice View -->
+    <section id="roleChoiceView" class="auth-card auth-panel-anim" style="text-align:center;display:none;">
+      <h2 style="margin:0 0 0.5rem;">Welcome to Challenges</h2>
+      <p style="margin:0 0 1.4rem;font-size:0.9rem;color:var(--text-secondary);">Choose whether you are a Teacher or a Student to continue.</p>
+      <div class="role-choices-grid">
+        <button type="button" class="role-choice-btn" id="pickTeacherBtn">
+          <span class="role-choice-title">Teacher</span>
+          <span class="role-choice-sub">Create &amp; host quizzes</span>
+        </button>
+        <button type="button" class="role-choice-btn" id="pickStudentBtn">
+          <span class="role-choice-title">Student</span>
+          <span class="role-choice-sub">Join games &amp; track points</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Step 2: Unified Sign Up / Log In View -->
+    <div id="authFormView" class="auth-panel-anim" style="display:none;flex-direction:column;gap:1.15rem;width:100%;">
+      <section class="auth-card" style="margin:0 auto;">
+        <div id="authTabsBar" class="auth-tabs">
+          <button id="tabSignup" type="button" class="auth-tab">Sign Up</button>
+          <button id="tabLogin" type="button" class="auth-tab">Log In</button>
+        </div>
+        <h2 id="authHeading" style="margin:0 0 0.35rem;">Create Account</h2>
+        <p id="authSub" style="margin:0 0 0.9rem;font-size:0.86rem;color:var(--text-secondary);">Verify your email during sign up before entering.</p>
+        <div id="authErrorBox" class="error-msg-box" style="display:none;"></div>
+
+        <div id="authFormBody" class="auth-panel-anim">
+          <div id="signupNameWrap" class="collapsible-row">
+            <div class="collapsible-row-inner">
+              <label class="field-label" for="authName">Full Name</label>
+              <input id="authName" type="text" class="input-box" placeholder="Your full name" />
+            </div>
+          </div>
+          <div style="margin-bottom:0.75rem;">
+            <label class="field-label" for="authEmail">Email</label>
+            <input id="authEmail" type="email" class="input-box" placeholder="you@example.com" />
+          </div>
+          <div style="margin-bottom:0.5rem;">
+            <label class="field-label" for="authPassword">Password</label>
+            <input id="authPassword" type="password" class="input-box" placeholder="Minimum 6 characters" />
+          </div>
+          <div id="forgotLinkWrap" class="collapsible-row collapsed" style="margin-bottom:0.9rem;">
+            <div class="collapsible-row-inner" style="text-align:right;">
+              <button id="openForgotBtn" type="button" style="border:none;background:transparent;color:var(--text-secondary);font-size:0.8rem;font-weight:700;cursor:pointer;padding:2px 0;">Forgot password?</button>
+            </div>
+          </div>
+          <button id="authSubmitBtn" type="button" class="btn btn-primary" style="width:100%;">Sign Up</button>
+          <div class="divider-or">or continue with</div>
+          <div id="oauthStack" class="oauth-stack">
+            <a id="oauthGoogleBtn" href="#" class="oauth-btn"><span id="oauthGoogleIcon" class="oauth-icon"></span><span id="oauthGoogleLabel">Sign up with Google</span></a>
+            <a id="oauthGithubBtn" href="#" class="oauth-btn"><span id="oauthGithubIcon" class="oauth-icon"></span><span id="oauthGithubLabel">Sign up with GitHub</span></a>
+          </div>
+        </div>
+
+        <div id="verifyStepBox" class="auth-panel-anim" style="display:none;text-align:center;padding:0.65rem 0;">
+          <span class="badge" style="margin-bottom:0.65rem;">Verification Required</span>
+          <h3 style="margin:0.4rem 0;">Check Your Email</h3>
+          <p id="verifyStepMsg" style="font-size:0.88rem;color:var(--text-secondary);"></p>
+          <div style="display:flex;gap:0.65rem;justify-content:center;flex-wrap:wrap;margin-top:1rem;">
+            <button id="resendBtn" type="button" class="btn btn-secondary btn-sm">Resend Email</button>
+            <button id="backToLoginBtn" type="button" class="btn btn-primary btn-sm">Back to Log In</button>
+          </div>
+        </div>
+
+        <div id="forgotBox" class="auth-panel-anim" style="display:none;">
+          <div id="forgotErrorBox" class="error-msg-box" style="display:none;"></div>
+          <div id="forgotInfoBox" style="display:none;padding:0.65rem 0.75rem;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface-2);font-size:0.84rem;font-weight:600;margin-bottom:0.75rem;text-align:center;"></div>
+          <div id="forgotEmailWrap" style="margin-bottom:0.75rem;">
+            <label class="field-label" for="forgotEmail">Account Email</label>
+            <input id="forgotEmail" type="email" class="input-box" placeholder="you@example.com" />
+          </div>
+          <button id="sendResetCodeBtn" type="button" class="btn btn-secondary" style="width:100%;margin-bottom:0.75rem;">Send Reset Code</button>
+          <div id="forgotResetFields" style="display:none;border-top:1px solid var(--border);padding-top:0.9rem;margin-top:0.25rem;">
+            <div id="forgotCodeWrap" style="margin-bottom:0.75rem;">
+              <label class="field-label" for="forgotCode">6-Digit Reset Code</label>
+              <input id="forgotCode" type="text" inputmode="numeric" maxlength="6" class="input-box" placeholder="Enter 6-digit code" style="text-align:center;font-weight:700;letter-spacing:0.16em;" />
+            </div>
+            <div style="margin-bottom:0.9rem;">
+              <label class="field-label" for="forgotNewPassword">New Password</label>
+              <input id="forgotNewPassword" type="password" class="input-box" placeholder="Minimum 6 characters" />
+            </div>
+            <button id="confirmResetBtn" type="button" class="btn btn-primary" style="width:100%;margin-bottom:0.65rem;">Reset Password</button>
+          </div>
+          <button id="backFromForgotBtn" type="button" class="btn btn-secondary btn-sm" style="width:100%;">Back to Log In</button>
+        </div>
+      </section>
+
+      <section id="usernameBox" class="auth-card auth-panel-anim" style="display:none;margin:0 auto;">
+        <h2 style="margin:0 0 0.4rem;">Sign up with a temporary account</h2>
+        <p style="margin:0 0 0.9rem;font-size:0.84rem;color:var(--text-secondary);">
+          No email required. Temporary accounts do not have access to teachers and can only join public games with a 6-digit code.
+        </p>
+        <div id="guestErrorBox" class="error-msg-box" style="display:none;"></div>
+        <div style="margin-bottom:0.9rem;">
+          <label class="field-label" for="guestUsernameInput">Full Name</label>
+          <input id="guestUsernameInput" type="text" maxlength="48" class="input-box" placeholder="Enter full name" />
+        </div>
+        <button id="guestUsernameBtn" type="button" class="btn btn-secondary" style="width:100%;">Sign up with a temporary account</button>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-left-links">
+        <span>v1.0.0</span>
+        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
+      </div>
+      <span class="footer-credit">Made by Knight (Eques)</span>
+      <div class="footer-controls">
+        <button id="scaleMinusBtn" class="ctrl-btn">-</button>
+        <button id="scalePlusBtn" class="ctrl-btn">+</button>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/js/common.js?v=16"></script>
+  <script>
+    initDisplayControls();
+
+    const params = new URLSearchParams(location.search);
+    const urlRole = params.get('role');
+    const urlMode = params.get('mode');
+    const urlErr = params.get('error');
+    const forceChoose = params.get('choose') === '1';
+    let activeResetToken = params.get('resetToken') || '';
+
+    function redirectIfAlreadySignedIn() {
+      if (forceChoose || activeResetToken) return false;
+      if (localStorage.getItem('studentAuthMode') === 'username' && localStorage.getItem('studentName')) {
+        if (!urlRole || urlRole === 'student') {
+          window.location.replace('/student');
+          return true;
+        }
+      }
+      return false;
+    }
+
+    redirectIfAlreadySignedIn();
+
+    const roleChoiceView = document.getElementById('roleChoiceView');
+    const authFormView = document.getElementById('authFormView');
+    const authTabsBar = document.getElementById('authTabsBar');
+    const switchRoleBtn = document.getElementById('switchRoleBtn');
+    const usernameBox = document.getElementById('usernameBox');
+    const tabLogin = document.getElementById('tabLogin');
+    const tabSignup = document.getElementById('tabSignup');
+    const signupNameWrap = document.getElementById('signupNameWrap');
+    const forgotLinkWrap = document.getElementById('forgotLinkWrap');
+    const authHeading = document.getElementById('authHeading');
+    const authSub = document.getElementById('authSub');
+    const authSubmitBtn = document.getElementById('authSubmitBtn');
+    const authName = document.getElementById('authName');
+    const authEmail = document.getElementById('authEmail');
+    const authPassword = document.getElementById('authPassword');
+    const oauthGoogleBtn = document.getElementById('oauthGoogleBtn');
+    const oauthGithubBtn = document.getElementById('oauthGithubBtn');
+    const oauthGoogleLabel = document.getElementById('oauthGoogleLabel');
+    const oauthGithubLabel = document.getElementById('oauthGithubLabel');
+    const authErrorBox = document.getElementById('authErrorBox');
+    const authFormBody = document.getElementById('authFormBody');
+    const verifyStepBox = document.getElementById('verifyStepBox');
+    const verifyStepMsg = document.getElementById('verifyStepMsg');
+    const forgotBox = document.getElementById('forgotBox');
+    const forgotEmailWrap = document.getElementById('forgotEmailWrap');
+    const forgotEmail = document.getElementById('forgotEmail');
+    const sendResetCodeBtn = document.getElementById('sendResetCodeBtn');
+    const forgotResetFields = document.getElementById('forgotResetFields');
+    const forgotCodeWrap = document.getElementById('forgotCodeWrap');
+    const forgotCode = document.getElementById('forgotCode');
+    const forgotNewPassword = document.getElementById('forgotNewPassword');
+    const forgotErrorBox = document.getElementById('forgotErrorBox');
+    const forgotInfoBox = document.getElementById('forgotInfoBox');
+    const guestUsernameInput = document.getElementById('guestUsernameInput');
+    const guestUsernameBtn = document.getElementById('guestUsernameBtn');
+    const guestErrorBox = document.getElementById('guestErrorBox');
+
+    document.getElementById('oauthGoogleIcon').innerHTML = ICONS.google;
+    document.getElementById('oauthGithubIcon').innerHTML = ICONS.github;
+
+    let role = urlRole === 'student' ? 'student' : 'teacher';
+    let mode = 'signup';
+    let pendingEmail = '';
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function getOrCreateStudentId() {
+      let sid = localStorage.getItem('studentId');
+      if (!sid) {
+        sid = `st_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+        localStorage.setItem('studentId', sid);
+      }
+      return sid;
+    }
+
+    function checkSessionAndRedirect() {
+      if (redirectIfAlreadySignedIn()) return;
+      fetchAuthState().then(d => {
+        if (d.user && !forceChoose && !activeResetToken) {
+          if (!urlRole || d.user.role === urlRole) {
+            window.location.replace(d.user.role === 'student' ? '/student' : '/challenges');
+          }
+        }
+      });
+    }
+
+    window.addEventListener('pageshow', () => {
+      authSubmitBtn.disabled = false;
+      guestUsernameBtn.disabled = false;
+      checkSessionAndRedirect();
+    });
+
+    function animateSwap(outEl, inEl, onMid) {
+      if (reducedMotion || (!outEl && !inEl)) {
+        if (onMid) onMid();
+        return;
+      }
+      const doEnter = () => {
+        if (onMid) onMid();
+        if (!inEl) return;
+        inEl.classList.add('is-leaving');
+        void inEl.offsetWidth;
+        requestAnimationFrame(() => inEl.classList.remove('is-leaving'));
+      };
+      if (outEl && outEl.style.display !== 'none') {
+        outEl.classList.add('is-leaving');
+        setTimeout(() => {
+          outEl.classList.remove('is-leaving');
+          doEnter();
+        }, 145);
+      } else {
+        doEnter();
+      }
+    }
+
+    function updateOAuthButtons() {
+      const targetHome = role === 'student' ? '/student' : '/challenges';
+      const actionLabel = mode === 'signup' ? 'Sign up with' : 'Log in with';
+      const sidParam = role === 'student' ? `&studentId=${encodeURIComponent(getOrCreateStudentId())}` : '';
+      oauthGoogleBtn.href = `/api/auth/oauth/google?role=${encodeURIComponent(role)}&mode=${mode}&returnTo=${encodeURIComponent(targetHome)}${sidParam}`;
+      oauthGithubBtn.href = `/api/auth/oauth/github?role=${encodeURIComponent(role)}&mode=${mode}&returnTo=${encodeURIComponent(targetHome)}${sidParam}`;
+      oauthGoogleLabel.textContent = `${actionLabel} Google`;
+      oauthGithubLabel.textContent = `${actionLabel} GitHub`;
+    }
+
+    function applyModeUI(m, instantGlide = false) {
+      mode = m;
+      authErrorBox.style.display = 'none';
+      const activeSub = verifyStepBox.style.display !== 'none' ? verifyStepBox : (forgotBox.style.display !== 'none' ? forgotBox : null);
+      if (activeSub) {
+        animateSwap(activeSub, authFormBody, () => {
+          verifyStepBox.style.display = 'none';
+          forgotBox.style.display = 'none';
+          authFormBody.style.display = 'block';
+        });
+      } else {
+        authFormBody.style.display = 'block';
+      }
+      tabLogin.classList.toggle('active', m === 'login');
+      tabSignup.classList.toggle('active', m === 'signup');
+      if (instantGlide) {
+        const oldInd = authTabsBar.querySelector('.nav-glide-indicator');
+        if (oldInd) oldInd.remove();
+        authTabsBar.classList.remove('has-glide');
+      }
+      moveGlideIndicator(authTabsBar, '.auth-tab.active');
+
+      const roleLabel = role === 'student' ? 'Student' : 'Teacher';
+      signupNameWrap.classList.toggle('collapsed', m !== 'signup');
+      forgotLinkWrap.classList.toggle('collapsed', m !== 'login');
+      authHeading.textContent = m === 'signup' ? `Create ${roleLabel} Account` : `${roleLabel} Sign In`;
+      authSub.textContent = m === 'signup'
+        ? 'Verify your email during sign up before entering.'
+        : (role === 'student' ? 'Sign in to connect with teachers and receive challenge links directly.' : 'Sign in to create and host challenges.');
+      authSubmitBtn.textContent = m === 'signup' ? 'Sign Up' : 'Log In';
+      updateOAuthButtons();
+    }
+
+    function openForgotView(viaToken = false) {
+      authErrorBox.style.display = 'none';
+      forgotErrorBox.style.display = 'none';
+      forgotInfoBox.style.display = 'none';
+      forgotEmail.value = authEmail.value.trim();
+      const roleLabel = role === 'student' ? 'Student' : 'Teacher';
+      animateSwap(authFormBody, forgotBox, () => {
+        authFormBody.style.display = 'none';
+        verifyStepBox.style.display = 'none';
+        forgotBox.style.display = 'block';
+        authHeading.textContent = `Reset ${roleLabel} Password`;
+        authSub.textContent = viaToken ? 'Enter your new password below.' : 'Enter your email to receive a 6-digit reset code.';
+        forgotEmailWrap.style.display = viaToken ? 'none' : 'block';
+        sendResetCodeBtn.style.display = viaToken ? 'none' : 'block';
+        forgotResetFields.style.display = viaToken ? 'block' : 'none';
+        forgotCodeWrap.style.display = viaToken ? 'none' : 'block';
+      });
+    }
+
+    function showRoleChoice(animate = true) {
+      const doShow = () => {
+        authFormView.style.display = 'none';
+        roleChoiceView.style.display = 'block';
+        switchRoleBtn.style.display = 'none';
+        document.getElementById('authTopTitle').textContent = 'Challenges';
+        document.title = 'Challenges';
+        history.replaceState(null, '', '/?choose=1');
+      };
+      if (animate) animateSwap(authFormView, roleChoiceView, doShow);
+      else doShow();
+    }
+
+    function enterRole(selectedRole, initialModeOverride = null, animate = true) {
+      const prevEl = roleChoiceView.style.display !== 'none' ? roleChoiceView : (authFormView.style.display !== 'none' ? authFormView : null);
+      const doEnter = () => {
+        role = selectedRole === 'student' ? 'student' : 'teacher';
+        const hasLoggedInBefore = localStorage.getItem('hasLoggedInBefore') === 'true';
+        const chosenMode = initialModeOverride || (hasLoggedInBefore ? 'login' : 'signup');
+        const roleLabel = role === 'student' ? 'Student' : 'Teacher';
+
+        roleChoiceView.style.display = 'none';
+        authFormView.style.display = 'flex';
+        switchRoleBtn.style.display = 'inline-flex';
+        switchRoleBtn.textContent = role === 'student' ? 'Switch to Teacher' : 'Switch to Student';
+        document.getElementById('authTopTitle').textContent = `Challenges \u2014 ${roleLabel}`;
+        document.title = `${roleLabel} Sign Up / Sign In`;
+        authEmail.placeholder = role === 'student' ? 'student@example.com' : 'teacher@example.com';
+        forgotEmail.placeholder = authEmail.placeholder;
+        usernameBox.style.display = role === 'student' ? 'block' : 'none';
+
+        applyModeUI(chosenMode, true);
+        if (activeResetToken) openForgotView(true);
+        history.replaceState(null, '', `/auth?role=${encodeURIComponent(role)}&mode=${encodeURIComponent(chosenMode)}`);
+      };
+      if (animate && prevEl) animateSwap(prevEl, authFormView, doEnter);
+      else doEnter();
+    }
+
+    document.getElementById('pickTeacherBtn').addEventListener('click', () => enterRole('teacher', null, true));
+    document.getElementById('pickStudentBtn').addEventListener('click', () => enterRole('student', null, true));
+    switchRoleBtn.addEventListener('click', () => { activeResetToken = ''; enterRole(role === 'student' ? 'teacher' : 'student', null, true); });
+    document.getElementById('authHomeBtn').addEventListener('click', e => {
+      e.preventDefault();
+      activeResetToken = '';
+      if (roleChoiceView.style.display === 'none') showRoleChoice(true);
+    });
+
+    tabLogin.addEventListener('click', () => { activeResetToken = ''; applyModeUI('login', false); });
+    tabSignup.addEventListener('click', () => { activeResetToken = ''; applyModeUI('signup', false); });
+    document.getElementById('openForgotBtn').addEventListener('click', () => { activeResetToken = ''; openForgotView(false); });
+    document.getElementById('backFromForgotBtn').addEventListener('click', () => { activeResetToken = ''; applyModeUI('login', false); });
+    window.addEventListener('resize', () => moveGlideIndicator(authTabsBar, '.auth-tab.active'));
+
+    if (urlRole === 'teacher' || urlRole === 'student') {
+      enterRole(urlRole, (urlMode === 'login' || urlMode === 'signup') ? urlMode : null, false);
+    } else if (location.pathname.startsWith('/auth') && !forceChoose && localStorage.getItem('lastRole')) {
+      enterRole(localStorage.getItem('lastRole'), (urlMode === 'login' || urlMode === 'signup') ? urlMode : null, false);
+    } else {
+      showRoleChoice(false);
+    }
+
+    if (urlErr) {
+      authErrorBox.textContent = urlErr;
+      authErrorBox.style.display = 'block';
+    }
+
+    checkSessionAndRedirect();
+
+    sendResetCodeBtn.addEventListener('click', async () => {
+      forgotErrorBox.style.display = 'none';
+      forgotInfoBox.style.display = 'none';
+      const emailVal = forgotEmail.value.trim();
+      if (!emailVal) { forgotErrorBox.textContent = 'Enter your email address.'; forgotErrorBox.style.display = 'block'; return; }
+      sendResetCodeBtn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/forgot-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailVal, role })
+        });
+        const d = await res.json();
+        if (!res.ok) {
+          forgotErrorBox.textContent = d.error || 'Could not send reset code';
+          forgotErrorBox.style.display = 'block';
+          sendResetCodeBtn.disabled = false;
+          return;
+        }
+        forgotInfoBox.textContent = d.message;
+        forgotInfoBox.style.display = 'block';
+        forgotResetFields.style.display = 'block';
+        forgotCodeWrap.style.display = 'block';
+        sendResetCodeBtn.textContent = 'Resend Reset Code';
+        sendResetCodeBtn.disabled = false;
+      } catch {
+        forgotErrorBox.textContent = 'Network error';
+        forgotErrorBox.style.display = 'block';
+        sendResetCodeBtn.disabled = false;
+      }
+    });
+
+    document.getElementById('confirmResetBtn').addEventListener('click', async () => {
+      forgotErrorBox.style.display = 'none';
+      const btn = document.getElementById('confirmResetBtn');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: forgotEmail.value.trim(),
+            role,
+            code: forgotCode.value.trim(),
+            token: activeResetToken,
+            newPassword: forgotNewPassword.value
+          })
+        });
+        const d = await res.json();
+        btn.disabled = false;
+        if (!res.ok) {
+          forgotErrorBox.textContent = d.error || 'Could not reset password';
+          forgotErrorBox.style.display = 'block';
+          return;
+        }
+        showToast('Password updated! Log in with your new password.');
+        activeResetToken = '';
+        authEmail.value = forgotEmail.value.trim() || authEmail.value;
+        authPassword.value = '';
+        applyModeUI('login', false);
+      } catch {
+        btn.disabled = false;
+        forgotErrorBox.textContent = 'Network error';
+        forgotErrorBox.style.display = 'block';
+      }
+    });
+
+    document.getElementById('backToLoginBtn').addEventListener('click', () => applyModeUI('login', false));
+    document.getElementById('resendBtn').addEventListener('click', async () => {
+      if (!pendingEmail) return;
+      const d = await (await fetch('/api/auth/resend-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: pendingEmail, role }) })).json();
+      showToast(d.message || d.error || 'Sent');
+    });
+
+    authSubmitBtn.addEventListener('click', async () => {
+      authErrorBox.style.display = 'none';
+      authSubmitBtn.disabled = true;
+      try {
+        const studentId = role === 'student' ? getOrCreateStudentId() : null;
+        const endpoint = mode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
+        const body = mode === 'signup'
+          ? { name: authName.value.trim(), email: authEmail.value.trim(), password: authPassword.value, role, studentId }
+          : { email: authEmail.value.trim(), password: authPassword.value, role };
+        const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (data.needsVerification) {
+          pendingEmail = data.email || authEmail.value.trim();
+          animateSwap(authFormBody, verifyStepBox, () => {
+            authFormBody.style.display = 'none';
+            verifyStepBox.style.display = 'block';
+            verifyStepMsg.textContent = data.message || data.error;
+          });
+          authSubmitBtn.disabled = false;
+          return;
+        }
+        if (!res.ok) {
+          authErrorBox.textContent = data.error || 'Authentication failed';
+          authErrorBox.style.display = 'block';
+          authSubmitBtn.disabled = false;
+          return;
+        }
+        if (data.token) localStorage.setItem('authToken', data.token);
+        localStorage.setItem('hasLoggedInBefore', 'true');
+        localStorage.setItem('lastRole', role);
+        if (role === 'student') {
+          localStorage.setItem('studentAuthMode', 'account');
+          if (data.user && data.user.name) localStorage.setItem('studentName', data.user.name);
+        }
+        window.location.replace(role === 'student' ? '/student' : '/challenges');
+      } catch {
+        authErrorBox.textContent = 'Network error';
+        authErrorBox.style.display = 'block';
+        authSubmitBtn.disabled = false;
+      }
+    });
+
+    guestUsernameBtn.addEventListener('click', async () => {
+      guestErrorBox.style.display = 'none';
+      const username = guestUsernameInput.value.trim().slice(0, 48);
+      if (!username) {
+        guestErrorBox.textContent = 'Please enter your full name.';
+        guestErrorBox.style.display = 'block';
+        return;
+      }
+      guestUsernameBtn.disabled = true;
+      try {
+        await fetch('/api/auth/logout', { method: 'POST', headers: authHeaders() }).catch(() => {});
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('cachedTeacher');
+        getOrCreateStudentId();
+        localStorage.setItem('studentAuthMode', 'username');
+        localStorage.setItem('studentName', username);
+        localStorage.setItem('lastRole', 'student');
+        window.location.replace('/student');
+      } catch {
+        guestUsernameBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

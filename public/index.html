@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Challenges &mdash; Choose Your Role</title>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/css/style.css?v=12" />
+  <link rel="manifest" href="/manifest.json" />
+</head>
+<body>
+  <header class="top-bar-wrap">
+    <div class="top-pill">
+      <div class="top-left">
+        <a href="/?choose=1" class="icon-btn" aria-label="Home" title="Home">
+          <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </a>
+        <h1 class="top-title">Challenges</h1>
+      </div>
+      <div class="top-actions">
+        <a href="/auth" class="btn btn-secondary btn-sm">Sign In</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container" style="justify-content:center;">
+    <section class="auth-card" style="text-align:center;">
+      <h2 style="margin:0 0 8px;">Welcome to Challenges</h2>
+      <p style="margin:0 0 20px;font-size:0.9rem;color:var(--text-secondary);">Choose whether you are a Teacher or a Student to continue.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr));gap:12px;">
+        <button type="button" class="btn btn-primary" style="flex-direction:column;padding:22px 14px;border-radius:var(--radius-md);" onclick="chooseRole('teacher')">
+          <span style="font-size:1.05rem;font-weight:800;">Teacher</span>
+          <span style="font-size:0.76rem;opacity:0.8;font-weight:500;">Create &amp; host quizzes</span>
+        </button>
+        <button type="button" class="btn btn-secondary" style="flex-direction:column;padding:22px 14px;border-radius:var(--radius-md);" onclick="chooseRole('student')">
+          <span style="font-size:1.05rem;font-weight:800;">Student</span>
+          <span style="font-size:0.76rem;opacity:0.8;font-weight:500;">Join games &amp; track points</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-left-links">
+        <span>v1.0.0</span>
+        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
+      </div>
+      <span class="footer-credit">Made by Knight (Eques)</span>
+      <div class="footer-controls">
+        <button id="scaleMinusBtn" class="ctrl-btn">-</button>
+        <button id="scalePlusBtn" class="ctrl-btn">+</button>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/js/common.js?v=12"></script>
+  <script>
+    initDisplayControls();
+
+    const params = new URLSearchParams(location.search);
+    (async function checkExistingSession() {
+      if (params.get('choose') === '1') return;
+      const token = localStorage.getItem('authToken');
+      if (!token) return;
+      try {
+        const data = await fetchAuthState();
+        if (data.user) {
+          localStorage.setItem('hasLoggedInBefore', 'true');
+          localStorage.setItem('lastRole', data.user.role);
+          window.location.replace(data.user.role === 'student' ? '/student' : '/challenges');
+        }
+      } catch (_) {}
+    })();
+
+    function chooseRole(role) {
+      const returning = localStorage.getItem('hasLoggedInBefore') === 'true';
+      const mode = returning ? 'login' : 'signup';
+      window.location.href = `/auth?role=${encodeURIComponent(role)}&mode=${mode}`;
+    }
+  </script>
+</body>
+</html>
