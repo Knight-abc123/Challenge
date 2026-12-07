@@ -6,7 +6,7 @@
   <title>Challenges &mdash; Student</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=22" />
+  <link rel="stylesheet" href="/css/style.css?v=23" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -24,7 +24,7 @@
           <span id="notifBadge" class="notif-badge">0</span>
         </button>
         <a href="/settings?role=student" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
         <div id="notifDropdown" class="notif-dropdown">
           <div class="notif-header">
@@ -170,7 +170,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=22"></script>
+  <script src="/js/common.js?v=23"></script>
   <script>
     initDisplayControls();
 
@@ -573,7 +573,7 @@
             <span class="badge">${q.maxMarks} Marks</span>
           </div>
           <div class="live-question-text">${escapeHtml(q.text)}</div>
-          <textarea id="soloWrittenInput" rows="5" class="input-box" style="resize:vertical;" placeholder="Write your answer here...">${escapeHtml(soloSession.answers[q.id] || '')}</textarea>
+          <textarea id="soloWrittenInput" rows="5" class="input-box" placeholder="Write your answer here...">${escapeHtml(soloSession.answers[q.id] || '')}</textarea>
           <div style="display:flex;justify-content:space-between;margin-top:1.5rem;gap:0.65rem;">
             <button id="soloPrevBtn" type="button" class="btn btn-secondary" ${soloSession.currentIndex === 0 ? 'disabled' : ''}>&larr; Prev</button>
             <button id="soloNextBtn" type="button" class="btn btn-primary">${isLast ? 'Submit Quiz' : 'Next &rarr;'}</button>
@@ -1051,14 +1051,41 @@
         breakdownEl.innerHTML = myTeachers.map(t => `
           <div class="roster-item" style="padding:0.65rem 0.9rem;">
             <div style="min-width:0;">
-              <div style="font-weight:700;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(t.teacherName)}</div>
+              <div style="font-weight:700;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff !important;">${escapeHtml(t.teacherName)}</div>
               <div style="font-size:0.74rem;color:var(--text-muted);">ID: <span style="letter-spacing:0.04em;font-weight:600;">${escapeHtml(t.teacherCode || '')}</span></div>
             </div>
-            <div style="text-align:right;">
-              <div style="font-weight:800;font-size:0.88rem;font-variant-numeric:tabular-nums;">${t.points || 0} pts &bull; ${t.quizMarks || 0} marks</div>
+            <div style="display:flex;align-items:center;gap:0.6rem;">
+              <div style="text-align:right;">
+                <div style="font-weight:800;font-size:0.88rem;font-variant-numeric:tabular-nums;">${t.points || 0} pts &bull; ${t.quizMarks || 0} marks</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm unregister-teacher-btn" data-tid="${escapeHtml(t.teacherId)}" style="color:#ef4444;border-color:rgba(239,68,68,0.4);" title="Unregister from this teacher">Leave</button>
             </div>
           </div>
         `).join('');
+
+        breakdownEl.querySelectorAll('.unregister-teacher-btn').forEach(btn => {
+          btn.addEventListener('click', async e => {
+            e.stopPropagation();
+            const tid = btn.dataset.tid;
+            btn.disabled = true;
+            try {
+              const res = await fetch(`/api/student/teachers/${encodeURIComponent(tid)}?studentId=${encodeURIComponent(studentId)}`, {
+                method: 'DELETE',
+                headers: authHeaders()
+              });
+              if (res.ok) {
+                showToast('Unregistered from teacher.');
+                await refreshStudentState();
+              } else {
+                showToast('Failed to unregister teacher.', true);
+                btn.disabled = false;
+              }
+            } catch {
+              showToast('Network error.', true);
+              btn.disabled = false;
+            }
+          });
+        });
       }
 
       const joinContainer = document.getElementById('joinButtonsContainer');

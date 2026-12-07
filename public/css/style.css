@@ -55,6 +55,19 @@ html, body {
 body { display: flex; flex-direction: column; font-size: 1rem; }
 button, input, select, textarea { font-family: inherit; touch-action: manipulation; }
 
+/* Strict vertical-only resize and box boundary protection */
+textarea, textarea.input-box, .live-quiz-textarea {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 100% !important;
+  box-sizing: border-box !important;
+  resize: vertical !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
+}
+
 .top-bar-wrap { position: sticky; top: 0; z-index: 40; padding: max(0.65rem, env(safe-area-inset-top)) 1.25rem 0.4rem; background: linear-gradient(to bottom, var(--bg) 72%, transparent); }
 .top-pill {
   width: 100%; max-width: 1360px; margin: 0 auto; min-height: 3.4rem;
@@ -73,7 +86,7 @@ button, input, select, textarea { font-family: inherit; touch-action: manipulati
 }
 .icon-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); transform: translateY(-1px); }
 .icon-btn:active { transform: scale(0.93); }
-.icon-btn svg { width: 1.1rem; height: 1.1rem; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.icon-btn svg { width: 1.15rem; height: 1.15rem; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
 .notif-badge {
   position: absolute; top: -0.2rem; right: -0.2rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.25rem; border-radius: var(--radius-pill);
   background: var(--accent); color: var(--accent-text); font-size: 0.65rem; font-weight: 700; display: none; align-items: center; justify-content: center; border: 2px solid var(--surface);
@@ -274,6 +287,7 @@ button, input, select, textarea { font-family: inherit; touch-action: manipulati
 .badge-live::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--live-green); animation: pulseDot 1.4s infinite; }
 .badge-quiz { background: rgba(99, 102, 241, 0.12); color: #6366f1; border-color: rgba(99, 102, 241, 0.35); }
 .badge-red { background: rgba(239, 68, 68, 0.12); color: #ef4444; border-color: rgba(239, 68, 68, 0.35); }
+.badge-green { background: rgba(22, 163, 74, 0.12); color: #16a34a; border-color: rgba(22, 163, 74, 0.35); }
 .game-menu-btn { width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--text-secondary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background-color 0.15s ease, color 0.15s ease, transform 0.14s var(--ease); }
 .game-menu-btn:hover { background: var(--bg); color: var(--text); }
 .game-menu-btn:active { transform: scale(0.9); }
@@ -440,7 +454,7 @@ button, input, select, textarea { font-family: inherit; touch-action: manipulati
 
 .live-center-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.75rem; box-shadow: var(--shadow-md); max-width: min(62rem, 96vw); width: 100%; margin: auto; animation: popIn 0.22s var(--ease); }
 .scoreboard-hero { display: inline-flex; align-items: center; justify-content: center; gap: 0.9rem; padding: 0.9rem 1.5rem; border-radius: var(--radius-lg); background: var(--surface-2); border: 1px solid var(--border-strong); box-shadow: var(--shadow-sm); margin: 0 auto 1.25rem; flex-wrap: wrap; }
-.scoreboard-name { font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; }
+.scoreboard-name { font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; color: #ffffff !important; }
 .scoreboard-arrow { display: inline-flex; align-items: center; justify-content: center; width: 2.15rem; height: 1.65rem; border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-text); }
 .scoreboard-pts { font-weight: 800; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .link-copy-box { display: flex; align-items: center; gap: 0.5rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 0.4rem 0.5rem 0.4rem 1rem; margin: 0.75rem 0; }
@@ -468,7 +482,7 @@ button, input, select, textarea { font-family: inherit; touch-action: manipulati
 .lb-row.rank-1 { background: var(--surface); border-color: var(--text); box-shadow: var(--shadow-sm); }
 .lb-left { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
 .lb-rank { font-weight: 800; font-size: 1.05rem; min-width: 2.1rem; }
-.lb-name { font-weight: 700; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-name { font-weight: 700; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ffffff !important; }
 .lb-points { font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .double-overlay { position: fixed; inset: 0; z-index: 200; background: #09090b; color: #ffffff; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1.5rem; }
 .double-overlay.active { display: flex; }
@@ -561,6 +575,7 @@ html.low-end .badge-live::before { animation: none; }
   .btn-secondary:hover:not(:disabled), .oauth-btn:hover { background: var(--surface-2); border-color: var(--border); }
 }
 
+/* Mascot - No X button */
 .mascot-container {
   position: fixed;
   bottom: 5.2rem;
@@ -606,29 +621,13 @@ html.low-end .badge-live::before { animation: none; }
   transform: translate3d(-6px, 8px, 0) scale(0.94);
   transition: opacity 0.22s var(--ease), transform 0.22s var(--ease), visibility 0s linear 0.22s;
   position: relative;
+  cursor: pointer;
 }
 .mascot-bubble.show {
   opacity: 1;
   visibility: visible;
   transform: translate3d(0, 0, 0) scale(1);
   transition: opacity 0.22s var(--ease), transform 0.22s var(--ease), visibility 0s;
-}
-.mascot-close-btn {
-  position: absolute;
-  top: -0.45rem;
-  right: -0.45rem;
-  width: 1.2rem;
-  height: 1.2rem;
-  border-radius: 50%;
-  background: var(--text);
-  color: var(--surface);
-  border: none;
-  font-size: 0.72rem;
-  font-weight: 900;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
 }
 
 .floating-chat-panel {

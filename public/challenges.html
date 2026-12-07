@@ -6,7 +6,7 @@
   <title>Challenges</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=21" />
+  <link rel="stylesheet" href="/css/style.css?v=24" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -25,7 +25,7 @@
           <span id="notifBadge" class="notif-badge">0</span>
         </button>
         <a href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
         <div id="notifDropdown" class="notif-dropdown">
           <div class="notif-header">
@@ -165,11 +165,11 @@
       <div style="display:flex;flex-direction:column;gap:0.75rem;margin:1rem 0;">
         <a href="/editor?type=mcq" class="role-choice-btn" style="padding:1.15rem;text-decoration:none;">
           <span class="role-choice-title">Create MCQ Challenge</span>
-          <span class="role-choice-sub">Single choice, multiple answers, and x2 double point questions</span>
+          <span class="role-choice-sub">Single choice, multiple answers, and x2 double points</span>
         </a>
         <a href="/editor?type=quiz" class="role-choice-btn" style="padding:1.15rem;text-decoration:none;">
           <span class="role-choice-title">Create Full Quiz</span>
-          <span class="role-choice-sub">Written questions, model answers &amp; whole-quiz timer</span>
+          <span class="role-choice-sub">Written questions with model answers &amp; teacher correction</span>
         </a>
         <button id="openImportModalBtn" type="button" class="btn btn-secondary" style="margin-top:0.4rem;">
           Import Challenge (.json, .txt, Word, PDF)
@@ -246,7 +246,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=21"></script>
+  <script src="/js/common.js?v=24"></script>
   <script>
     const pathPart = location.pathname.replace(/\/+$/, '').slice(1);
     const urlTab = new URLSearchParams(location.search).get('tab');
@@ -357,12 +357,8 @@
       setTimeout(() => { renameChallengeInput.focus(); renameChallengeInput.select(); }, 50);
     }
 
-    renameChallengeInput.addEventListener('input', () => {
-      renameSaveBtn.disabled = !renameChallengeInput.value.trim();
-    });
-    renameChallengeInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !renameSaveBtn.disabled) renameSaveBtn.click();
-    });
+    renameChallengeInput.addEventListener('input', () => { renameSaveBtn.disabled = !renameChallengeInput.value.trim(); });
+    renameChallengeInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !renameSaveBtn.disabled) renameSaveBtn.click(); });
     document.getElementById('renameCancelBtn').addEventListener('click', () => renameChallengeModal.classList.remove('open'));
     renameChallengeModal.addEventListener('click', e => { if (e.target === renameChallengeModal) renameChallengeModal.classList.remove('open'); });
 
@@ -377,11 +373,7 @@
           body: JSON.stringify({ name: newName })
         });
         const d = await res.json();
-        if (!res.ok) {
-          showToast(d.error || 'Could not rename challenge', true);
-          renameSaveBtn.disabled = false;
-          return;
-        }
+        if (!res.ok) { showToast(d.error || 'Could not rename', true); renameSaveBtn.disabled = false; return; }
         renameChallengeModal.classList.remove('open');
         showToast('Challenge renamed');
         await Promise.all([loadChallenges(), loadArchived()]);
@@ -399,16 +391,14 @@
           format: 'challenges-v2',
           name: ch.name || 'Challenge',
           challengeType: ch.challengeType || 'mcq',
-          quizDuration: ch.quizDuration || 900,
+          quizDuration: ch.quizDuration,
           questions: Array.isArray(ch.questions) ? ch.questions : []
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         downloadFileBlob(blob, `${safeName}.json`);
         showToast('Exported as .json');
-      } else if (format === 'txt') {
-        let txt = `Challenge: ${ch.name}\nType: ${(ch.challengeType || 'mcq').toUpperCase()}\n`;
-        if (ch.challengeType === 'quiz') txt += `Duration: ${ch.quizDuration || 900} seconds\n`;
-        txt += `\n`;
+      } else {
+        let txt = `Challenge: ${ch.name}\nType: ${(ch.challengeType || 'mcq').toUpperCase()}\n\n`;
         (ch.questions || []).forEach((q, i) => {
           txt += `${i + 1}. ${q.text}\n`;
           if (ch.challengeType === 'quiz') {
@@ -439,6 +429,45 @@
       setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 400);
     }
 
+    async function extractTextFromPdfClient(arrayBuffer) {
+      if (!window.pdfjsLib) throw new Error('PDF reader not loaded');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        let lastY = null;
+        let pageStr = '';
+        for (const item of textContent.items) {
+          if (lastY !== null && Math.abs(item.transform[5] - lastY) > 5) pageStr += '\n';
+          else if (pageStr && !pageStr.endsWith(' ') && !pageStr.endsWith('\n')) pageStr += ' ';
+          pageStr += item.str;
+          lastY = item.transform[5];
+        }
+        fullText += pageStr + '\n\n';
+      }
+      return fullText.trim();
+    }
+
+    async function runClientPdfOcr(arrayBuffer) {
+      if (!window.Tesseract) throw new Error('OCR library not loaded');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+      for (let p = 1; p <= Math.min(pdf.numPages, 10); p++) {
+        openImportModalBtn.textContent = `OCR page ${p}/${pdf.numPages}...`;
+        const page = await pdf.getPage(p);
+        const vp = page.getViewport({ scale: 1.5 });
+        const canvas = document.createElement('canvas');
+        canvas.width = vp.width; canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        const res = await Tesseract.recognize(canvas, 'eng');
+        fullText += '\n' + (res.data.text || '');
+      }
+      return fullText.trim();
+    }
+
     document.getElementById('cancelCreateChoiceBtn').addEventListener('click', () => createChoiceModal.classList.remove('open'));
     createChoiceModal.addEventListener('click', e => { if (e.target === createChoiceModal) createChoiceModal.classList.remove('open'); });
     openImportModalBtn.addEventListener('click', () => {
@@ -449,30 +478,10 @@
     function arrayBufferToBase64(buffer) {
       const bytes = new Uint8Array(buffer);
       let binary = '';
-      const chunk = 0x8000;
-      for (let i = 0; i < bytes.length; i += chunk) {
-        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
       }
       return btoa(binary);
-    }
-
-    async function ocrPdfFallback(arrayBuf) {
-      if (!window.pdfjsLib || !window.Tesseract) throw new Error('OCR libraries unavailable.');
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
-      let text = '';
-      const numPages = Math.min(pdf.numPages, 10);
-      for (let p = 1; p <= numPages; p++) {
-        const page = await pdf.getPage(p);
-        const viewport = page.getViewport({ scale: 1.5 });
-        const canvas = document.createElement('canvas');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-        const res = await Tesseract.recognize(canvas, 'eng');
-        text += '\n' + (res.data.text || '');
-      }
-      return text;
     }
 
     importUnifiedInput.addEventListener('change', async () => {
@@ -482,32 +491,36 @@
       openImportModalBtn.textContent = 'Parsing file...';
       try {
         const buf = await file.arrayBuffer();
-        const dataBase64 = arrayBufferToBase64(buf);
+        let payload = { filename: file.name };
+
+        if (file.name.toLowerCase().endsWith('.pdf')) {
+          openImportModalBtn.textContent = 'Reading PDF text...';
+          let extracted = await extractTextFromPdfClient(buf);
+          if (!extracted || extracted.length < 20) {
+            openImportModalBtn.textContent = 'Running OCR on scanned pages...';
+            extracted = await runClientPdfOcr(buf);
+          }
+          payload.extractedText = extracted;
+        } else {
+          payload.dataBase64 = arrayBufferToBase64(buf);
+        }
+
         let res = await fetch('/api/challenges/parse-import', {
           method: 'POST',
           headers: authHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ filename: file.name, dataBase64 })
+          body: JSON.stringify(payload)
         });
         let d = await res.json();
-        if (d.needsOcr) {
-          openImportModalBtn.textContent = 'Running OCR on scanned pages...';
-          const ocrText = await ocrPdfFallback(buf);
-          res = await fetch('/api/challenges/parse-import', {
-            method: 'POST',
-            headers: authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ filename: file.name, ocrText })
-          });
-          d = await res.json();
-        }
+
         if (!res.ok) {
-          showToast(d.error || 'Could not parse file.', true);
+          showToast(d.error || 'Could not recognize questions in this file.', true);
           return;
         }
         sessionStorage.setItem('importedChallengeDraft', JSON.stringify(d));
         createChoiceModal.classList.remove('open');
         window.location.href = `/editor?imported=1&type=${encodeURIComponent(d.challengeType || 'mcq')}`;
       } catch (err) {
-        showToast('Failed to parse file: ' + err.message, true);
+        showToast(err.message || 'Failed to parse file.', true);
       } finally {
         openImportModalBtn.disabled = false;
         openImportModalBtn.textContent = 'Import Challenge (.json, .txt, Word, PDF)';
@@ -596,9 +609,7 @@
       const prevVal = selectedRosterGroup;
       let optsHtml = `<option value="all">All Students</option>` +
         rosterGroups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
-      if (blockedStudents.length > 0) {
-        optsHtml += `<option value="__blocked__">Blocked (${blockedStudents.length})</option>`;
-      }
+      if (blockedStudents.length > 0) optsHtml += `<option value="__blocked__">Blocked (${blockedStudents.length})</option>`;
       rosterGroupFilter.innerHTML = optsHtml;
       if (prevVal === '__blocked__' && blockedStudents.length > 0) rosterGroupFilter.value = '__blocked__';
       else if (prevVal !== 'all' && rosterGroups.some(g => g.id === prevVal)) rosterGroupFilter.value = prevVal;
@@ -624,7 +635,7 @@
         return `
           <div class="roster-item" data-sid="${escapeHtml(s.studentId)}" style="cursor:pointer;" title="View student history">
             <div style="min-width:0;">
-              <div style="font-weight:700;font-size:0.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.name)}</div>
+              <div style="font-weight:700;font-size:0.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff !important;">${escapeHtml(s.name)}</div>
               <div style="font-size:0.76rem;color:${isBlk ? '#ef4444' : 'var(--text-muted)'};">${isBlk ? 'Blocked' : scoreDisplay} &bull; Tap for history</div>
             </div>
             <button type="button" class="btn btn-secondary btn-sm ${isBlk ? 'unblock-st-btn' : 'remove-st-btn'}" data-sid="${escapeHtml(s.studentId)}">${isBlk ? 'Unblock' : 'Remove'}</button>
@@ -666,7 +677,7 @@
       const checkedSet = new Set(existingGroup ? existingGroup.studentIds : []);
       document.getElementById('groupStudentsChecklist').innerHTML = rosterStudents.length === 0
         ? '<div style="color:var(--text-muted);font-size:0.86rem;">No students registered with you yet.</div>'
-        : rosterStudents.map(s => `<label style="display:flex;align-items:center;gap:0.65rem;padding:0.5rem 0.65rem;border-radius:0.65rem;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;"><input type="checkbox" class="grp-st-chk" value="${escapeHtml(s.studentId)}" ${checkedSet.has(s.studentId) ? 'checked' : ''} /><span style="font-weight:600;font-size:0.88rem;">${escapeHtml(s.name)}</span></label>`).join('');
+        : rosterStudents.map(s => `<label style="display:flex;align-items:center;gap:0.65rem;padding:0.5rem 0.65rem;border-radius:0.65rem;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;"><input type="checkbox" class="grp-st-chk" value="${escapeHtml(s.studentId)}" ${checkedSet.has(s.studentId) ? 'checked' : ''} /><span style="font-weight:600;font-size:0.88rem;color:#ffffff !important;">${escapeHtml(s.name)}</span></label>`).join('');
       renderExistingGroupsInModal();
       groupModal.classList.add('open');
     }

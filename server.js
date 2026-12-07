@@ -100,14 +100,14 @@ function loadDB() {
         studentHistory: p.studentHistory && typeof p.studentHistory === 'object' ? p.studentHistory : d.studentHistory
       };
     }
-  } catch (err) { console.error('DB load error:', err); }
+  } catch (err) {}
   return defaultDB();
 }
 
 let db = loadDB();
 function saveDB() {
   try { fs.writeFileSync(DB_PATH, encryptPayload(db), { mode: 0o600 }); }
-  catch (err) { console.error('DB save error:', err); }
+  catch (err) {}
 }
 
 function generateUniqueTeacherCode() {
@@ -228,6 +228,52 @@ function linkStudentIdToUser(user, sid) {
   if (changed) saveDB();
 }
 
+function recalculateStudentPoints(sid) {
+  if (!sid) return;
+  let mcqTotal = 0;
+  let quizTotal = 0;
+  for (const tid of Object.keys(db.teacherStudents)) {
+    const st = (db.teacherStudents[tid] || {})[sid];
+    if (st) {
+      mcqTotal += (Number(st.points) || 0);
+      quizTotal += (Number(st.quizMarks) || 0);
+    }
+  }
+  const hist = db.studentHistory[sid] || [];
+  for (const h of hist) {
+    if (h.sessionMode === 'solo' && !h.disconnected) {
+      if (h.challengeType === 'quiz') quizTotal += (Number(h.points) || 0);
+      else mcqTotal += (Number(h.points) || 0);
+    }
+  }
+  db.studentStats[sid] = mcqTotal;
+  db.studentQuizStats[sid] = quizTotal;
+
+  const user = db.users.find(u => u.role === 'student' && Array.isArray(u.studentIds) && u.studentIds.includes(sid));
+  if (user) {
+    user.totalPoints = mcqTotal;
+    user.totalQuizMarks = quizTotal;
+  }
+  saveDB();
+}
+
+function removeTeacherFromStudent(teacherId, sid) {
+  if (!teacherId || !sid) return;
+  if (db.teacherStudents[teacherId] && db.teacherStudents[teacherId][sid]) {
+    delete db.teacherStudents[teacherId][sid];
+  }
+  if (db.teacherGroups[teacherId]) {
+    for (const g of db.teacherGroups[teacherId]) {
+      g.studentIds = (g.studentIds || []).filter(id => id !== sid);
+    }
+  }
+  if (db.studentHistory[sid]) {
+    db.studentHistory[sid] = db.studentHistory[sid].filter(h => h.ownerId !== teacherId);
+  }
+  recalculateStudentPoints(sid);
+  broadcastTeacher(teacherId, 'roster_updated', {});
+}
+
 function createSessionForUser(res, user) {
   const token = crypto.randomBytes(32).toString('hex');
   db.sessions[token] = { userId: user.id, createdAt: Date.now() };
@@ -268,7 +314,6 @@ async function sendVerificationEmail(req, user) {
   user.verifyExpires = Date.now() + 24 * 60 * 60 * 1000;
   saveDB();
   const verifyUrl = `${getBaseUrl(req)}/api/auth/verify?token=${encodeURIComponent(token)}`;
-  console.log(`\n[EMAIL VERIFY] To: ${user.email}\nLink: ${verifyUrl}\n`);
   if (hasSmtpEnv()) {
     try {
       await createMailer().sendMail({
@@ -279,7 +324,6 @@ async function sendVerificationEmail(req, user) {
       });
       return { sentViaSmtp: true };
     } catch (err) {
-      console.error('SMTP send error:', err.message);
       return { sentViaSmtp: false, smtpError: err.message };
     }
   }
@@ -294,7 +338,6 @@ async function sendPasswordResetEmail(req, user) {
   user.resetExpires = Date.now() + 30 * 60 * 1000;
   saveDB();
   const resetUrl = `${getBaseUrl(req)}/auth?role=${encodeURIComponent(user.role)}&mode=login&resetToken=${encodeURIComponent(token)}`;
-  console.log(`\n[PASSWORD RESET] To: ${user.email}\nCode: ${code}\nLink: ${resetUrl}\n`);
   if (hasSmtpEnv()) {
     try {
       await createMailer().sendMail({
@@ -319,7 +362,6 @@ function isBlockedByTeacher(teacherId, studentId, accountId) {
   return false;
 }
 
-// --- Universal Document Extraction & Parser (.docx, .doc, .pdf, .txt, .json) ---
 function decodeXmlEntities(str) {
   return String(str || '')
     .replace(/&amp;/g, '&')
@@ -354,7 +396,6 @@ function extractTextFromDocx(buf) {
       pos += 46 + fnameLen + extraLen + commentLen;
     }
   } else {
-    // Fallback local file header scan
     let pos = 0;
     while (pos + 30 < buf.length) {
       const idx = buf.indexOf(Buffer.from([0x50, 0x4b, 0x03, 0x04]), pos);
@@ -393,128 +434,13 @@ function extractTextFromDocx(buf) {
   return decodeXmlEntities(withBreaks);
 }
 
-function unescapePdfString(raw) {
-  let out = '';
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (ch === '\\' && i + 1 < raw.length) {
-      const next = raw[++i];
-      if (next === 'n') out += '\n';
-      else if (next === 'r') out += '\r';
-      else if (next === 't') out += '\t';
-      else if (next === 'b') out += '\b';
-      else if (next === 'f') out += '\f';
-      else if (next === '(' || next === ')' || next === '\\') out += next;
-      else if (next === '\r' || next === '\n') { if (next === '\r' && raw[i + 1] === '\n') i++; }
-      else if (/[0-7]/.test(next)) {
-        let oct = next;
-        if (i + 1 < raw.length && /[0-7]/.test(raw[i + 1])) oct += raw[++i];
-        if (i + 1 < raw.length && /[0-7]/.test(raw[i + 1])) oct += raw[++i];
-        out += String.fromCharCode(parseInt(oct, 8));
-      } else out += next;
-    } else out += ch;
-  }
-  return out;
-}
-
-function decodePdfHex(hex) {
-  const clean = hex.replace(/\s+/g, '');
-  if (!clean) return '';
-  let out = '';
-  if (clean.toUpperCase().startsWith('FEFF')) {
-    for (let k = 4; k + 3 < clean.length; k += 4) {
-      out += String.fromCharCode(parseInt(clean.slice(k, k + 4), 16));
-    }
-    return out;
-  }
-  const hasNullHigh = clean.length >= 4 && clean.length % 4 === 0 && clean.slice(0, 2) === '00';
-  if (hasNullHigh) {
-    for (let k = 0; k + 3 < clean.length; k += 4) {
-      out += String.fromCharCode(parseInt(clean.slice(k, k + 4), 16));
-    }
-    return out;
-  }
-  for (let k = 0; k + 1 < clean.length; k += 2) {
-    const code = parseInt(clean.slice(k, k + 2), 16);
-    if (code >= 32) out += String.fromCharCode(code);
-  }
-  return out;
-}
-
-function extractTextFromPdfStream(streamText) {
-  const chunks = [];
-  const btRegex = /BT([\s\S]*?)ET/g;
-  let bt;
-  while ((bt = btRegex.exec(streamText)) !== null) {
-    const block = bt[1];
-    const lines = block.split(/\r?\n/);
-    for (const line of lines) {
-      let lineText = '';
-      let foundInLine = false;
-      const tjArrRegex = /\[([\s\S]*?)\]\s*TJ/g;
-      let m;
-      while ((m = tjArrRegex.exec(line)) !== null) {
-        foundInLine = true;
-        const inner = m[1];
-        const strRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9a-fA-F\s]+)>/g;
-        let sm;
-        while ((sm = strRegex.exec(inner)) !== null) {
-          if (sm[1] !== undefined) lineText += unescapePdfString(sm[1]);
-          else if (sm[2] !== undefined) lineText += decodePdfHex(sm[2]);
-        }
-      }
-      const tjSingleRegex = /(?:\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9a-fA-F\s]+)>)\s*(?:Tj|'|")/g;
-      while ((m = tjSingleRegex.exec(line)) !== null) {
-        foundInLine = true;
-        if (m[1] !== undefined) lineText += unescapePdfString(m[1]);
-        else if (m[2] !== undefined) lineText += decodePdfHex(m[2]);
-      }
-      if (foundInLine && lineText.trim()) chunks.push(lineText);
-      if (/\b(?:Td|TD|T\*|Tm)\b/.test(line) && chunks.length > 0 && chunks[chunks.length - 1] !== '\n') {
-        chunks.push('\n');
-      }
-    }
-    chunks.push('\n');
-  }
-  return chunks.join('').replace(/\n{3,}/g, '\n\n');
-}
-
-function extractTextFromPdf(buf) {
-  const rawLatin = buf.toString('latin1');
-  const extracted = [];
-  const streamRegex = /stream\r?\n([\s\S]*?)endstream/g;
-  let match;
-  while ((match = streamRegex.exec(rawLatin)) !== null) {
-    const headerStart = Math.max(0, match.index - 260);
-    const header = rawLatin.slice(headerStart, match.index);
-    const streamBody = Buffer.from(match[1], 'latin1');
-    let decoded = '';
-    if (/\/FlateDecode/i.test(header)) {
-      try { decoded = zlib.inflateSync(streamBody).toString('latin1'); }
-      catch {
-        try { decoded = zlib.inflateRawSync(streamBody).toString('latin1'); }
-        catch { decoded = ''; }
-      }
-    } else {
-      decoded = match[1];
-    }
-    if (decoded && /BT[\s\S]*ET/.test(decoded)) {
-      const t = extractTextFromPdfStream(decoded);
-      if (t.trim()) extracted.push(t);
-    }
-  }
-  return extracted.join('\n').trim();
-}
-
 function parseRawQuestionsText(raw, filename) {
-  // Normalize inline choices (e.g. "A) foo  B) bar  C) baz  D) qux") onto separate lines
   let pre = String(raw || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   pre = pre.replace(/([^\n])\s+(\(?[A-D]\)|\(?[A-D]\.)\s+/g, '$1\n$2 ');
 
   const allLines = pre.split('\n').map(l => l.trim()).filter(Boolean);
   const answerKeyMap = new Map();
 
-  // Check if there is an Answer Key section at the end
   let bodyEndIdx = allLines.length;
   const keyStartIdx = allLines.findIndex(l => /^(?:answer\s*key|answers|solutions|correct\s*answers)\s*[:\-]?$/i.test(l));
   if (keyStartIdx !== -1 && keyStartIdx > 0) {
@@ -574,7 +500,6 @@ function parseRawQuestionsText(raw, filename) {
     const line = lines[i];
     if (/^(?:challenge|title|type)\s*:/i.test(line)) continue;
 
-    // Choice line: A) ..., A. ..., A: ..., (A) ..., *A) ..., [x] A. ...
     const choiceMatch = line.match(/^(\*|\[\s*x\s*\])?\s*\(?([A-Da-d])\)?[).:\-]\s+(.+)$/);
     if (choiceMatch && cur && !explicitQuiz) {
       const key = choiceMatch[2].toUpperCase();
@@ -589,7 +514,6 @@ function parseRawQuestionsText(raw, filename) {
       continue;
     }
 
-    // Correct / Answer / Model Answer line
     const corrLine = line.match(/^(?:model\s*answer|correct(?:\s+answers?)?|answers?|ans)\s*[:.\-]\s*(.+)$/i);
     if (corrLine && cur) {
       const rawAns = corrLine[1].trim();
@@ -601,7 +525,6 @@ function parseRawQuestionsText(raw, filename) {
       continue;
     }
 
-    // Marks / Points / Duration / Double
     const marksLine = line.match(/^(?:marks?|score)\s*[:.\-]?\s*(\d+)/i);
     if (marksLine && cur) { cur.maxMarks = Math.max(1, parseInt(marksLine[1], 10)); continue; }
     const ptsLine = line.match(/^(?:max\s*points|points?)\s*[:.\-]?\s*(\d+)/i);
@@ -610,7 +533,6 @@ function parseRawQuestionsText(raw, filename) {
     if (durLine && cur) { cur.duration = Math.max(3, Math.min(300, parseInt(durLine[1], 10))); continue; }
     if (/^\(?\s*(?:double\s*points|x2)\s*\)?$/i.test(line) && cur) { cur.isDouble = true; continue; }
 
-    // Question header: 1., 1), Q1:, Question 1:, or any line ending with '?' or if current already has choices/answer
     const qHeader = line.match(/^(?:question\s*\d+|q\s*\d+|q|\d+)\s*[).:\-]\s*(.+)$/i);
     const curHasChoices = cur && Object.values(cur.choices).some(v => v.trim() !== '');
     if (qHeader || line.endsWith('?') || !cur || curHasChoices || cur.modelAnswer) {
@@ -644,8 +566,8 @@ function parseRawQuestionsText(raw, filename) {
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '15mb' }));
-app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+app.use(express.json({ limit: '25mb' }));
+app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
 const PAGES = ['challenges', 'editor', 'host', 'student', 'archived', 'deleted', 'results', 'auth', 'settings', 'leaderboard', 'history', 'install'];
 app.get('/', (req, res) => {
@@ -828,6 +750,18 @@ app.delete('/api/auth/account', (req, res) => {
         liveSessions.delete(ts.sessionId);
         syncAllLiveSummaries();
       }
+      const affectedStudentIds = Object.keys(db.teacherStudents[user.id] || {});
+      delete db.teacherStudents[user.id];
+      delete db.teacherGroups[user.id];
+      delete db.teacherBlocked[user.id];
+
+      for (const sId of affectedStudentIds) {
+        if (db.studentHistory[sId]) {
+          db.studentHistory[sId] = db.studentHistory[sId].filter(h => h.ownerId !== user.id);
+        }
+        recalculateStudentPoints(sId);
+      }
+
       db.challenges = db.challenges.filter(c => c.ownerId !== user.id);
       db.archived = db.archived.filter(c => c.ownerId !== user.id);
       db.deleted = db.deleted.filter(c => c.ownerId !== user.id);
@@ -835,9 +769,6 @@ app.delete('/api/auth/account', (req, res) => {
       for (const k of Object.keys(db.results)) {
         if (db.results[k] && db.results[k].ownerId === user.id) delete db.results[k];
       }
-      delete db.teacherStudents[user.id];
-      delete db.teacherGroups[user.id];
-      delete db.teacherBlocked[user.id];
     }
     for (const tok of Object.keys(db.sessions)) {
       if (db.sessions[tok] && db.sessions[tok].userId === user.id) delete db.sessions[tok];
@@ -1033,20 +964,19 @@ app.get('/api/auth/oauth/github/callback', async (req, res) => {
   } catch (err) { res.status(500).send('GitHub login failed: ' + err.message); }
 });
 
-// Import Parser Endpoint (JSON, TXT, DOCX, DOC, PDF, or OCR-extracted text)
 app.post('/api/challenges/parse-import', (req, res) => {
   const user = requireTeacher(req, res);
   if (!user) return;
-  const { filename, dataBase64, ocrText } = req.body || {};
+  const { filename, dataBase64, extractedText } = req.body || {};
   const fn = String(filename || '').toLowerCase();
 
   try {
-    if (ocrText) {
-      const parsedOcr = parseRawQuestionsText(ocrText, filename);
-      if (!parsedOcr.questions || parsedOcr.questions.length < 1) {
-        return res.status(400).json({ error: 'Could not recognize questions from OCR text.' });
+    if (extractedText && typeof extractedText === 'string') {
+      const parsedFromText = parseRawQuestionsText(extractedText, filename);
+      if (!parsedFromText.questions || parsedFromText.questions.length < 1) {
+        return res.status(400).json({ error: 'Could not recognize questions in extracted text.' });
       }
-      return res.json(parsedOcr);
+      return res.json(parsedFromText);
     }
 
     if (!dataBase64) return res.status(400).json({ error: 'No file data received.' });
@@ -1087,39 +1017,32 @@ app.post('/api/challenges/parse-import', (req, res) => {
       return res.json({
         name: (!Array.isArray(parsed) && parsed.name) ? String(parsed.name).trim() : filename.replace(/\.json$/i, ''),
         challengeType: detectedType,
+        quizDuration: parsed && parsed.quizDuration ? parseInt(parsed.quizDuration, 10) : 900,
         questions
       });
     }
 
-    let extractedText = '';
+    let textStream = '';
     if (fn.endsWith('.docx')) {
-      extractedText = extractTextFromDocx(buf);
-    } else if (fn.endsWith('.pdf')) {
-      extractedText = extractTextFromPdf(buf);
-      if (!extractedText || extractedText.length < 8) {
-        return res.status(422).json({ error: 'Scanned PDF detected; running client OCR...', needsOcr: true });
-      }
+      textStream = extractTextFromDocx(buf);
     } else if (fn.endsWith('.doc')) {
       const ascii = buf.toString('latin1').replace(/[^\x20-\x7E\r\n]/g, ' ');
       const utf16 = buf.toString('utf16le').replace(/[^\x20-\x7E\r\n]/g, ' ');
-      extractedText = utf16.length > ascii.length ? utf16 : ascii;
+      textStream = utf16.length > ascii.length ? utf16 : ascii;
     } else {
-      extractedText = buf.toString('utf8');
+      textStream = buf.toString('utf8');
     }
 
-    const parsedDoc = parseRawQuestionsText(extractedText, filename);
+    const parsedDoc = parseRawQuestionsText(textStream, filename);
     if (!parsedDoc.questions || parsedDoc.questions.length < 1) {
-      if (fn.endsWith('.pdf')) return res.status(422).json({ error: 'No text questions parsed; attempting OCR...', needsOcr: true });
       return res.status(400).json({ error: 'Could not recognize questions in this file.' });
     }
     res.json(parsedDoc);
   } catch (err) {
-    console.error('Import parse error:', err);
     res.status(400).json({ error: 'Failed to read or parse file.' });
   }
 });
 
-// Challenges API
 app.get('/api/challenges', (req, res) => {
   const user = requireTeacher(req, res);
   if (!user) return;
@@ -1309,7 +1232,6 @@ app.post('/api/notifications/clear', (req, res) => {
   res.json({ ok: true });
 });
 
-// Solo / Restart Practice API
 app.get('/api/student/solo/:challengeId', (req, res) => {
   const ch = db.challenges.find(c => c.id === req.params.challengeId)
     || db.archived.find(c => c.id === req.params.challengeId);
@@ -1435,7 +1357,6 @@ app.post('/api/student/solo/:challengeId/submit', (req, res) => {
   res.json({ result: entry, totalScore, correctCount, totalQuestions: ch.questions.length });
 });
 
-// Teacher & Student Results API (including Student Quiz Results List + Teacher Manual Quiz Correction)
 app.get('/api/student/quiz-results', (req, res) => {
   const sid = String(req.query.studentId || '').trim();
   if (!sid) return res.json({ quizzes: [] });
@@ -1448,7 +1369,6 @@ app.get('/api/results/:challengeId', (req, res) => {
   const result = db.results[req.params.challengeId];
   const sid = req.query.studentId ? String(req.query.studentId) : null;
   if (sid) {
-    // For students, also check studentHistory for this challengeId if it's a quiz
     const histEntry = (db.studentHistory[sid] || []).find(h => h.challengeId === req.params.challengeId && h.sessionMode !== 'solo');
     if (histEntry && histEntry.challengeType === 'quiz') {
       return res.json({
@@ -1494,11 +1414,11 @@ app.post('/api/quiz-results/:challengeId/correct', (req, res) => {
   if (!result || result.ownerId !== user.id || result.challengeType !== 'quiz') {
     return res.status(404).json({ error: 'Quiz results not found.' });
   }
-  const { studentId, correctQuestionIds } = req.body || {};
+  const { studentId, awardedMarks } = req.body || {};
   const p = (result.participants || []).find(x => x.id === studentId);
   if (!p) return res.status(404).json({ error: 'Student submission not found.' });
 
-  const corrSet = new Set(Array.isArray(correctQuestionIds) ? correctQuestionIds : []);
+  const marksMap = (awardedMarks && typeof awardedMarks === 'object') ? awardedMarks : {};
   const prevMarks = p.corrected ? (Number(p.points) || 0) : 0;
 
   let earnedMarks = 0;
@@ -1506,11 +1426,15 @@ app.post('/api/quiz-results/:challengeId/correct', (req, res) => {
   let correctCount = 0;
 
   p.quizQuestions = (p.quizQuestions || []).map(qq => {
-    const marks = Math.max(1, Number(qq.maxMarks) || 1);
-    totalMarks += marks;
-    const isCorr = corrSet.has(qq.id);
-    if (isCorr) { earnedMarks += marks; correctCount++; }
-    return { ...qq, isCorrect: isCorr };
+    const maxM = Math.max(1, Number(qq.maxMarks) || 1);
+    totalMarks += maxM;
+    let awarded = marksMap[qq.id] !== undefined ? Number(marksMap[qq.id]) : (qq.awardedMarks !== undefined ? Number(qq.awardedMarks) : 0);
+    if (isNaN(awarded) || awarded < 0) awarded = 0;
+    if (awarded > maxM) awarded = maxM;
+    earnedMarks += awarded;
+    const isCorr = awarded > 0 && awarded === maxM;
+    if (isCorr) correctCount++;
+    return { ...qq, awardedMarks: awarded, isCorrect: awarded > 0 ? (awarded === maxM ? true : null) : false };
   });
 
   p.corrected = true;
@@ -1530,7 +1454,6 @@ app.post('/api/quiz-results/:challengeId/correct', (req, res) => {
     }
   }
 
-  // Update matching entry in studentHistory
   const histList = db.studentHistory[studentId] || [];
   const histEntry = histList.find(h => h.challengeId === challengeId && h.quizSessionId === result.quizSessionId)
     || histList.find(h => h.challengeId === challengeId && h.challengeType === 'quiz' && h.sessionMode !== 'solo');
@@ -1542,7 +1465,6 @@ app.post('/api/quiz-results/:challengeId/correct', (req, res) => {
     histEntry.quizQuestions = p.quizQuestions;
   }
 
-  // Notify the student
   const notif = {
     id: genId('notif'),
     ownerId: user.id,
@@ -1631,13 +1553,20 @@ app.delete('/api/teacher/students/:studentId', (req, res) => {
   const user = requireTeacher(req, res);
   if (!user) return;
   const sid = req.params.studentId;
-  if (db.teacherStudents[user.id] && db.teacherStudents[user.id][sid]) delete db.teacherStudents[user.id][sid];
-  for (const g of (db.teacherGroups[user.id] || [])) {
-    g.studentIds = (g.studentIds || []).filter(id => id !== sid);
-  }
-  saveDB();
-  broadcastTeacher(user.id, 'roster_updated', {});
+  removeTeacherFromStudent(user.id, sid);
   res.json({ ok: true });
+});
+
+app.delete('/api/student/teachers/:teacherId', (req, res) => {
+  const user = getAuthUser(req);
+  const sid = String(req.query.studentId || (req.body && req.body.studentId) || '').trim();
+  if (!user && !sid) return res.status(401).json({ error: 'Not authenticated.' });
+  const teacherId = req.params.teacherId;
+  const targetSid = sid || (user && user.studentIds && user.studentIds[0]) || null;
+  if (!targetSid) return res.status(400).json({ error: 'Missing student ID.' });
+
+  removeTeacherFromStudent(teacherId, targetSid);
+  res.json({ ok: true, teachers: getStudentTeachers(targetSid) });
 });
 
 app.post('/api/teacher/block/:studentId', (req, res) => {
@@ -1652,10 +1581,7 @@ app.post('/api/teacher/block/:studentId', (req, res) => {
   const accountId = (st && st.accountId) || (liveP && liveP.accountId) || null;
   db.teacherBlocked[user.id][sid] = { studentId: sid, accountId, name, blockedAt: Date.now() };
 
-  if (db.teacherStudents[user.id] && db.teacherStudents[user.id][sid]) delete db.teacherStudents[user.id][sid];
-  for (const g of (db.teacherGroups[user.id] || [])) {
-    g.studentIds = (g.studentIds || []).filter(id => id !== sid);
-  }
+  removeTeacherFromStudent(user.id, sid);
   if (ts && liveP) {
     if (liveP.graceTimer) { clearTimeout(liveP.graceTimer); liveP.graceTimer = null; }
     liveP.disconnected = true;
@@ -1742,6 +1668,7 @@ app.post('/api/student/join-teacher', (req, res) => {
     broadcastTeacher(teacher.id, 'roster_updated', {});
   }
   linkStudentIdToUser(user, studentId);
+  recalculateStudentPoints(studentId);
   res.json({ teacher: { teacherId: teacher.id, teacherName: teacher.name, teacherCode: teacher.teacherCode }, teachers: getStudentTeachers(studentId) });
 });
 
@@ -1878,7 +1805,6 @@ function getLiveListForStudent(studentId) {
   for (const s of liveSessions.values()) {
     if (s.status === 'finished') continue;
     const existingP = s.participants.get(studentId);
-    // Quizzes always allow rejoining/reconnecting; MCQs only allow if not permanently disconnected after lobby
     if (s.challengeType !== 'quiz' && existingP && existingP.disconnected && s.status !== 'lobby') continue;
     if (!regIds.has(s.ownerId) && !existingP) continue;
     if (!s.isPublic && s.allowedStudentIds && !s.allowedStudentIds.has(studentId) && !existingP) continue;
@@ -1913,7 +1839,7 @@ function getSortedParticipants(s) {
 
 function checkAllConnectedAnswered(s) {
   if (!s || s.status !== 'question') return;
-  if (s.challengeType === 'quiz') return; // Quizzes do not auto-advance when one student finishes; wait for all to submit or timer
+  if (s.challengeType === 'quiz') return;
   const active = Array.from(s.participants.values()).filter(p => !p.disconnected);
   if (active.length > 0 && active.every(p => s.currentAnswers.has(p.id))) {
     showBreakdownPhase(s);
@@ -2392,9 +2318,7 @@ app.post('/api/live/start', (req, res) => {
         }
       });
     }
-  } catch (err) {
-    console.error('Live notification error:', err);
-  }
+  } catch (err) {}
 
   res.json({ live: summarizeSession(s) });
 });
@@ -2661,6 +2585,7 @@ wss.on('connection', (ws, req) => {
       const earned = isCorrect ? Math.round(Number(q.maxPoints || 1000) * (0.5 + 0.5 * ratio)) : 0;
 
       if (isCorrect) { p.points += earned; p.correctCount += 1; }
+      else { p.points += earned; }
       s.currentAnswers.set(studentId, { choice, isCorrect, earned });
 
       sendWS(ws, 'student_state', buildStudentState(s, studentId));
@@ -2761,9 +2686,4 @@ wss.on('connection', (ws, req) => {
 
 let lastHostNextAt = 0;
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log('\n==================================================');
-  console.log('  Challenges Platform Running');
-  console.log(`  Local: http://localhost:${PORT}/challenges`);
-  console.log('==================================================\n');
-});
+server.listen(PORT, '0.0.0.0', () => {});

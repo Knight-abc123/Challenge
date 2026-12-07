@@ -6,7 +6,7 @@
   <title>Results</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=23" />
+  <link rel="stylesheet" href="/css/style.css?v=24" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -23,7 +23,7 @@
           <span id="notifBadge" class="notif-badge">0</span>
         </button>
         <a id="settingsNavLink" href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
         <div id="notifDropdown" class="notif-dropdown">
           <div class="notif-header">
@@ -57,8 +57,8 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=23"></script>
-  <script src="/js/exporter.js?v=23"></script>
+  <script src="/js/common.js?v=24"></script>
+  <script src="/js/exporter.js?v=24"></script>
   <script>
     initDisplayControls();
 
@@ -125,7 +125,7 @@
               return `
                 <div class="roster-item quiz-list-item" data-cid="${escapeHtml(q.challengeId)}" style="cursor:pointer;padding:0.9rem 1.1rem;">
                   <div>
-                    <strong style="font-size:1.02rem;display:block;">${escapeHtml(q.challengeName)}</strong>
+                    <strong style="font-size:1.02rem;display:block;color:#ffffff !important;">${escapeHtml(q.challengeName)}</strong>
                     <span style="font-size:0.76rem;color:var(--text-muted);">
                       Teacher: ${escapeHtml(q.teacherName || 'Teacher')} &bull; ${new Date(q.finishedAt).toLocaleString()}
                     </span>
@@ -174,7 +174,7 @@
         const qList = me ? (me.quizQuestions || []) : [];
         const isCorr = Boolean(me && me.corrected);
         const scoreBadge = isCorr
-          ? `<span class="badge badge-quiz" style="font-size:1rem;padding:0.4rem 0.9rem;">${me.points} / ${me.totalMarks || resultData.totalMarks || 1}</span>`
+          ? `<span class="badge badge-quiz" style="font-size:1rem;padding:0.4rem 0.9rem;font-weight:800;">${me.points} / ${me.totalMarks || resultData.totalMarks || 1}</span>`
           : '<span class="badge" style="font-size:0.86rem;border-style:dashed;color:var(--text-muted);">Not corrected</span>';
 
         resultsCard.innerHTML = `
@@ -194,19 +194,24 @@
 
           ${!isCorr ? `
             <div class="warning-banner" style="margin-bottom:1.25rem;">
-              <span>Your quiz answers have been saved and sent. Waiting for your teacher to manually review and mark them.</span>
+              <span>Your quiz answers have been saved. Waiting for your teacher to review and mark them.</span>
             </div>
           ` : ''}
 
           <div style="display:flex;flex-direction:column;gap:1rem;">
             ${qList.map(qq => {
-              const statusClass = qq.isCorrect === true ? 'is-correct' : (qq.isCorrect === false ? 'is-incorrect' : '');
+              const maxM = Math.max(1, Number(qq.maxMarks) || 1);
+              const awarded = Number(qq.awardedMarks || 0);
+              const isFullCorrect = awarded === maxM;
+              const isPartialOrZero = isCorr && awarded < maxM;
+              const cardClass = isCorr ? (isFullCorrect ? 'is-correct' : 'is-incorrect') : '';
+
               return `
-                <div class="quiz-q-card ${statusClass}">
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div class="quiz-q-card ${cardClass}">
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;">
                     <strong>Question ${qq.questionNumber}</strong>
-                    <span class="badge ${qq.isCorrect === true ? 'badge-live' : (qq.isCorrect === false ? 'badge-red' : '')}">
-                      ${qq.isCorrect === true ? 'Correct' : (qq.isCorrect === false ? 'Incorrect' : 'Pending Correction')} (${qq.maxMarks || 1} mark)
+                    <span class="badge ${isCorr ? (isFullCorrect ? 'badge-live' : 'badge-red') : ''}">
+                      ${isCorr ? `${awarded} / ${maxM} marks` : `Max ${maxM} marks &bull; Pending`}
                     </span>
                   </div>
                   <div style="font-weight:700;font-size:0.96rem;">${escapeHtml(qq.text)}</div>
@@ -235,13 +240,15 @@
         const qList = selectedP ? (selectedP.quizQuestions || []) : [];
 
         function calcLiveGrade() {
-          const checked = Array.from(document.querySelectorAll('.quiz-corr-chk:checked')).map(c => c.dataset.qid);
           let earned = 0;
           let total = 0;
-          qList.forEach(qq => {
-            const m = Math.max(1, Number(qq.maxMarks) || 1);
-            total += m;
-            if (checked.includes(qq.id)) earned += m;
+          document.querySelectorAll('.quiz-mark-input').forEach(inp => {
+            const maxM = Number(inp.max) || 1;
+            let val = Number(inp.value);
+            if (isNaN(val) || val < 0) val = 0;
+            if (val > maxM) val = maxM;
+            earned += val;
+            total += maxM;
           });
           return { earned, total };
         }
@@ -261,13 +268,13 @@
           <div style="display:flex;gap:1.25rem;flex-wrap:wrap;align-items:flex-start;">
             <div style="width:min(18rem,100%);background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-md);padding:0.75rem;">
               <span class="field-label" style="margin-bottom:0.6rem;">Select Student:</span>
-              <div style="display:flex;flex-direction:column;gap:0.4rem;max-height:22rem;overflow-y:auto;">
+              <div style="display:flex;flex-direction:column;gap:0.4rem;max-height:24rem;overflow-y:auto;">
                 ${participants.map(p => `
                   <button type="button" class="roster-item select-corr-student ${p.id === (selectedP && selectedP.id) ? 'active' : ''}" data-sid="${escapeHtml(p.id)}" style="cursor:pointer;width:100%;text-align:left;${p.id === (selectedP && selectedP.id) ? 'border-color:var(--text);background:var(--surface);' : ''}">
                     <div style="min-width:0;">
-                      <strong style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.name)}</strong>
+                      <strong style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff !important;">${escapeHtml(p.name)}</strong>
                       <span style="font-size:0.74rem;color:${p.corrected ? 'var(--live-green)' : 'var(--text-muted)'};">
-                        ${p.corrected ? `Marked: ${p.points}/${p.totalMarks || resultData.totalMarks}` : 'Not corrected'}
+                        ${p.corrected ? `Marked: ${p.points} / ${p.totalMarks || resultData.totalMarks}` : 'Not corrected'}
                       </span>
                     </div>
                   </button>
@@ -279,8 +286,8 @@
               ${!selectedP ? '<div class="empty-state">No student selected.</div>' : `
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.6rem;">
                   <div>
-                    <h3 style="margin:0;">Marking: ${escapeHtml(selectedP.name)}</h3>
-                    <span id="liveGradeBadge" class="badge badge-quiz" style="font-size:0.9rem;font-weight:800;margin-top:0.25rem;">
+                    <h3 style="margin:0;color:#ffffff !important;">Marking: ${escapeHtml(selectedP.name)}</h3>
+                    <span id="liveGradeBadge" class="badge badge-quiz" style="font-size:0.92rem;font-weight:800;margin-top:0.25rem;">
                       ${selectedP.corrected ? `${selectedP.points} / ${selectedP.totalMarks || resultData.totalMarks}` : '0 / ' + (selectedP.totalMarks || resultData.totalMarks)}
                     </span>
                   </div>
@@ -289,15 +296,18 @@
 
                 <div style="display:flex;flex-direction:column;gap:1rem;">
                   ${qList.map(qq => {
-                    const isChecked = qq.isCorrect === true;
+                    const maxM = Math.max(1, Number(qq.maxMarks) || 1);
+                    const curAwarded = qq.awardedMarks !== undefined ? Number(qq.awardedMarks) : (qq.isCorrect === true ? maxM : 0);
                     return `
                       <div class="quiz-q-card">
-                        <div style="display:flex;justify-content:space-between;align-items:center;">
-                          <strong>Question ${qq.questionNumber}</strong>
-                          <label style="display:inline-flex;align-items:center;gap:0.45rem;cursor:pointer;font-weight:700;font-size:0.88rem;">
-                            <input type="checkbox" class="quiz-corr-chk" data-qid="${escapeHtml(qq.id)}" ${isChecked ? 'checked' : ''} style="width:1.1rem;height:1.1rem;accent-color:var(--accent);" />
-                            <span>Mark as Correct (${qq.maxMarks || 1} mark)</span>
-                          </label>
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;">
+                          <strong>Question ${qq.questionNumber} (Max ${maxM} mark${maxM === 1 ? '' : 's'})</strong>
+                          <div style="display:flex;align-items:center;gap:0.4rem;">
+                            <label style="font-size:0.82rem;font-weight:700;">Award Marks:</label>
+                            <input type="number" min="0" max="${maxM}" step="1" class="input-box quiz-mark-input" data-qid="${escapeHtml(qq.id)}" value="${curAwarded}" style="width:4.8rem;text-align:center;font-weight:800;" />
+                            <button type="button" class="btn btn-secondary btn-sm full-mark-btn" data-qid="${escapeHtml(qq.id)}" data-max="${maxM}">Full</button>
+                            <button type="button" class="btn btn-secondary btn-sm zero-mark-btn" data-qid="${escapeHtml(qq.id)}">0</button>
+                          </div>
                         </div>
                         <div style="font-weight:700;font-size:0.96rem;">${escapeHtml(qq.text)}</div>
                         <div style="background:var(--surface);padding:0.75rem;border-radius:var(--radius-sm);border:1px solid var(--border);">
@@ -330,8 +340,24 @@
           if (badge) badge.textContent = `${g.earned} / ${g.total}`;
         };
 
-        resultsCard.querySelectorAll('.quiz-corr-chk').forEach(chk => {
-          chk.addEventListener('change', updateGradeDisplay);
+        resultsCard.querySelectorAll('.quiz-mark-input').forEach(inp => {
+          inp.addEventListener('input', updateGradeDisplay);
+        });
+
+        resultsCard.querySelectorAll('.full-mark-btn').forEach(b => {
+          b.addEventListener('click', () => {
+            const qid = b.dataset.qid;
+            const inp = resultsCard.querySelector(`.quiz-mark-input[data-qid="${qid}"]`);
+            if (inp) { inp.value = b.dataset.max; updateGradeDisplay(); }
+          });
+        });
+
+        resultsCard.querySelectorAll('.zero-mark-btn').forEach(b => {
+          b.addEventListener('click', () => {
+            const qid = b.dataset.qid;
+            const inp = resultsCard.querySelector(`.quiz-mark-input[data-qid="${qid}"]`);
+            if (inp) { inp.value = 0; updateGradeDisplay(); }
+          });
         });
 
         const saveB = document.getElementById('saveCorrectionBtn');
@@ -339,13 +365,17 @@
           saveB.addEventListener('click', async () => {
             saveB.disabled = true;
             saveB.textContent = 'Saving...';
-            const checkedIds = Array.from(document.querySelectorAll('.quiz-corr-chk:checked')).map(c => c.dataset.qid);
+            const awardedMarks = {};
+            resultsCard.querySelectorAll('.quiz-mark-input').forEach(inp => {
+              awardedMarks[inp.dataset.qid] = Number(inp.value) || 0;
+            });
+
             const res = await fetch(`/api/quiz-results/${encodeURIComponent(challengeId)}/correct`, {
               method: 'POST',
               headers: authHeaders({ 'Content-Type': 'application/json' }),
               body: JSON.stringify({
                 studentId: selectedP.id,
-                correctQuestionIds: checkedIds
+                awardedMarks
               })
             });
             const d = await res.json();
@@ -364,7 +394,6 @@
         return;
       }
 
-      // Standard MCQ Results
       const emojis = { 1: String.fromCodePoint(0x1F947), 2: String.fromCodePoint(0x1F948), 3: String.fromCodePoint(0x1F949) };
       resultsCard.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.9rem;">
@@ -393,7 +422,7 @@
           ${participants.map((p, idx) => `
             <div class="results-row participant-result-row" data-idx="${idx}">
               <div style="font-weight:800;">${emojis[p.rank] ? `${emojis[p.rank]} #${p.rank}` : `#${p.rank}`}</div>
-              <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.name)}</div>
+              <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff !important;">${escapeHtml(p.name)}</div>
               <div style="color:var(--text-secondary);font-weight:600;">${p.correctCount} / ${p.totalQuestions}</div>
               <div style="text-align:right;font-weight:800;font-variant-numeric:tabular-nums;">${p.points} pts</div>
             </div>
