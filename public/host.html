@@ -6,7 +6,7 @@
   <title>Live Challenge</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=15" />
+  <link rel="stylesheet" href="/css/style.css?v=18" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -20,7 +20,7 @@
       <div class="top-actions">
         <button id="hostTopExitBtn" type="button" class="btn btn-secondary btn-sm" style="display:none;">Exit</button>
         <a href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
       </div>
     </div>
@@ -37,7 +37,7 @@
     <div class="double-sub-anim">Double Points Question</div>
   </div>
 
-  <!-- Floating Chat Panel for Teacher Host -->
+  <!-- Floating Chat Panel for Host -->
   <div id="hostChatPanel" class="floating-chat-panel">
     <div class="chat-panel-header">
       <div class="chat-teacher-frame">
@@ -80,7 +80,7 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=15"></script>
+  <script src="/js/common.js?v=18"></script>
   <script>
     initDisplayControls();
     requireTeacherAuth();
@@ -152,18 +152,12 @@
     }
     attachChatFooterButton();
 
-    closeHostChatBtn.addEventListener('click', () => {
-      hostChatPanel.classList.remove('open');
-    });
+    closeHostChatBtn.addEventListener('click', () => hostChatPanel.classList.remove('open'));
 
     chatRecipientSelect.addEventListener('change', () => {
       const val = chatRecipientSelect.value;
       const opt = chatRecipientSelect.options[chatRecipientSelect.selectedIndex];
-      if (val && opt) {
-        htChatInput.placeholder = `Direct message to ${opt.textContent}...`;
-      } else {
-        htChatInput.placeholder = 'Message everyone...';
-      }
+      htChatInput.placeholder = (val && opt) ? `Direct message to ${opt.textContent}...` : 'Message everyone...';
     });
 
     htChatInput.addEventListener('input', () => {
@@ -181,12 +175,11 @@
 
     function sendHostChat() {
       const txt = htChatInput.value.trim().slice(0, 350);
-      if (!txt || !currentState || (currentState.status === 'question' || currentState.status === 'double_anim')) return;
-      const targetId = chatRecipientSelect.value || null;
+      if (!txt || !currentState || currentState.status === 'question' || currentState.status === 'double_anim') return;
       sock.send('chat_message', {
         senderName: teacherName,
         text: txt,
-        targetStudentId: targetId
+        targetStudentId: chatRecipientSelect.value || null
       });
       htChatInput.value = '';
       htChatInput.style.height = 'auto';
@@ -195,10 +188,7 @@
 
     htSendChatBtn.addEventListener('click', sendHostChat);
     htChatInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendHostChat();
-      }
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendHostChat(); }
     });
 
     function renderHostChatMessages() {
@@ -210,7 +200,7 @@
         <div class="chat-msg-item">
           <div class="chat-msg-header">
             <span class="chat-sender-badge ${m.isTeacher ? 'teacher' : ''}">${escapeHtml(m.senderName)}</span>
-            ${m.targetStudentId ? `<span class="chat-dm-tag">(Direct to <span style="color:#ef4444;">${escapeHtml(m.targetName || 'Student')}</span>)</span>` : ''}
+            ${m.targetStudentId ? `<span class="chat-dm-tag">(Direct to ${escapeHtml(m.targetName || 'Student')})</span>` : ''}
             ${m.isTeacher ? `<span class="chat-ack-tag ${m.delivered ? 'delivered' : ''}">${m.delivered ? '&#10003;&#10003; Delivered' : '&#10003; Sent'}</span>` : ''}
           </div>
           <div class="chat-msg-text">${escapeHtml(m.text)}</div>
@@ -241,10 +231,7 @@
 
     hostTopExitBtn.addEventListener('click', exitHostView);
     hostHomeBtn.addEventListener('click', e => {
-      if (currentState && currentState.active) {
-        e.preventDefault();
-        exitHostView();
-      }
+      if (currentState && currentState.active) { e.preventDefault(); exitHostView(); }
     });
 
     const sock = createSocketClient({
@@ -291,27 +278,6 @@
       }
     });
 
-    function animateTop5Points(top5) {
-      const els = top5.map((p, i) => ({
-        el: document.getElementById(`lb_pts_${i}`),
-        from: p.prevPoints || 0,
-        to: p.points || 0,
-        disconnected: Boolean(p.disconnected)
-      })).filter(x => x.el && !x.disconnected);
-
-      const start = performance.now();
-      const duration = 1100;
-      function frame(now) {
-        const t = Math.min(1, (now - start) / duration);
-        const eased = 1 - Math.pow(1 - t, 3);
-        for (const item of els) {
-          item.el.textContent = `${Math.round(item.from + (item.to - item.from) * eased)} pts`;
-        }
-        if (t < 1) requestAnimationFrame(frame);
-      }
-      requestAnimationFrame(frame);
-    }
-
     function sendNextOnce(btn) {
       if (btn.disabled) return;
       btn.disabled = true;
@@ -336,21 +302,13 @@
       }
 
       const canChat = currentState.status === 'lobby' || currentState.status === 'breakdown' || currentState.status === 'leaderboard';
-      if (!canChat) {
-        hostChatPanel.classList.remove('open');
-      }
-      if (cBtn) {
-        cBtn.disabled = !canChat;
-        cBtn.title = canChat ? 'Open Chat' : 'Chat minimized during active question';
-      }
+      if (!canChat) hostChatPanel.classList.remove('open');
+      if (cBtn) cBtn.disabled = !canChat;
 
       htChatInput.disabled = !canChat;
       htSendChatBtn.disabled = !canChat;
       chatRecipientSelect.disabled = !canChat;
       syncChatRecipients();
-      htChatInput.placeholder = canChat
-        ? (chatRecipientSelect.value ? `Direct message to ${chatRecipientSelect.options[chatRecipientSelect.selectedIndex].textContent}...` : 'Message everyone...')
-        : 'Chat disabled during active question...';
     }
 
     function renderHost() {
@@ -371,6 +329,7 @@
 
       hostTopExitBtn.style.display = 'inline-flex';
       hostTopTitle.textContent = currentState.challengeName;
+      const isQuiz = currentState.challengeType === 'quiz';
       doubleOverlay.classList.toggle('active', currentState.status === 'double_anim');
       const emojis = { 1: String.fromCodePoint(0x1F947), 2: String.fromCodePoint(0x1F948), 3: String.fromCodePoint(0x1F949) };
 
@@ -379,10 +338,12 @@
         const accessBadge = currentState.isPublic
           ? 'Public Game'
           : (currentState.groupName ? `Group: ${escapeHtml(currentState.groupName)}` : 'Registered Students Only');
+
         stage.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;">
             <div>
               <span class="badge badge-live">Live Lobby</span>
+              <span class="badge ${isQuiz ? 'badge-quiz' : ''}" style="margin-left:0.4rem;">${isQuiz ? 'Full Quiz' : 'MCQ Challenge'}</span>
               <span class="badge" style="margin-left:0.4rem;">${accessBadge}</span>
             </div>
             <span style="font-size:0.86rem;color:var(--text-secondary);font-weight:600;">${currentState.totalQuestions} Questions</span>
@@ -405,14 +366,14 @@
             <strong>Joined Participants (${activeCount}):</strong>
             <div class="participants-chips">
               ${currentState.participants.length === 0
-                ? '<span style="color:var(--text-muted);font-size:0.9rem;">Waiting for at least 1 participant to join...</span>'
+                ? '<span style="color:var(--text-muted);font-size:0.9rem;">Waiting for participants to join...</span>'
                 : currentState.participants.map(p => `<span class="participant-chip">${escapeHtml(p.name)}${p.disconnected ? ' (Disconnected)' : ''}</span>`).join('')}
             </div>
           </div>
 
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.5rem;flex-wrap:wrap;gap:0.65rem;">
             <button id="endEarlyBtn" type="button" class="btn btn-secondary">Cancel Live Session</button>
-            <button id="startQuizBtn" type="button" class="btn btn-primary btn-lg" ${activeCount < 1 ? 'disabled' : ''}>Start</button>
+            <button id="startQuizBtn" type="button" class="btn btn-primary btn-lg" ${activeCount < 1 ? 'disabled' : ''}>Start Challenge</button>
           </div>
         `;
 
@@ -429,32 +390,53 @@
 
       if (currentState.status === 'question' || currentState.status === 'double_anim') {
         const q = currentState.question;
-        const activeChoices = ['A', 'B', 'C', 'D'].filter(k => q.choices[k] && q.choices[k].trim() !== '');
-        stage.innerHTML = `
-          <div class="question-stage-header">
-            <div>
-              <span class="badge">Question ${currentState.questionIndex + 1} / ${currentState.totalQuestions}</span>
-              ${q.isDouble ? '<span class="badge" style="background:var(--accent);color:var(--accent-text);margin-left:0.4rem;">x2 Points</span>' : ''}
-            </div>
-            <div id="hostTimer" class="timer-ring">${currentState.timeLeft}</div>
-          </div>
-          <div class="live-question-text" style="font-size:${getDynamicFontSize(q.text, 'question')};">${escapeHtml(q.text)}</div>
-          <div class="live-choices-grid">
-            ${activeChoices.map(k => `
-              <div class="live-choice-btn" style="cursor:default;font-size:${getDynamicFontSize(q.choices[k], 'choice')};">
-                <span class="choice-letter">${k}</span>
-                <span>${escapeHtml(q.choices[k])}</span>
+        if (isQuiz) {
+          stage.innerHTML = `
+            <div class="question-stage-header">
+              <div>
+                <span class="badge badge-quiz">Written Quiz Q${currentState.questionIndex + 1}/${currentState.totalQuestions}</span>
+                <span class="badge" style="margin-left:0.4rem;">${q.maxMarks || 1} Marks</span>
               </div>
-            `).join('')}
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.4rem;flex-wrap:wrap;gap:0.65rem;">
-            <span id="hostAnsweredCount" style="font-weight:600;color:var(--text-secondary);">${currentState.answeredCount} / ${currentState.participants.length} answered</span>
-            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-              <button id="endEarlyBtn" type="button" class="btn btn-secondary">End Session</button>
-              <button id="skipTimerBtn" type="button" class="btn btn-secondary">Skip Timer</button>
+              <div id="hostTimer" class="timer-ring">${currentState.timeLeft}</div>
             </div>
-          </div>
-        `;
+            <div class="live-question-text" style="font-size:${getDynamicFontSize(q.text, 'question')};">${escapeHtml(q.text)}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.4rem;flex-wrap:wrap;gap:0.65rem;">
+              <span id="hostAnsweredCount" style="font-weight:600;color:var(--text-secondary);">${currentState.answeredCount} / ${currentState.participants.length} submitted</span>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <button id="endEarlyBtn" type="button" class="btn btn-secondary">End Session</button>
+                <button id="skipTimerBtn" type="button" class="btn btn-secondary">Evaluate Answers</button>
+              </div>
+            </div>
+          `;
+        } else {
+          const activeChoices = ['A', 'B', 'C', 'D'].filter(k => q.choices && q.choices[k]);
+          stage.innerHTML = `
+            <div class="question-stage-header">
+              <div>
+                <span class="badge">Question ${currentState.questionIndex + 1} / ${currentState.totalQuestions}</span>
+                ${q.isDouble ? '<span class="badge" style="background:var(--accent);color:var(--accent-text);margin-left:0.4rem;">x2 Points</span>' : ''}
+                ${q.isMultiple ? '<span class="badge" style="margin-left:0.4rem;">Multi-Answer</span>' : ''}
+              </div>
+              <div id="hostTimer" class="timer-ring">${currentState.timeLeft}</div>
+            </div>
+            <div class="live-question-text" style="font-size:${getDynamicFontSize(q.text, 'question')};">${escapeHtml(q.text)}</div>
+            <div class="live-choices-grid">
+              ${activeChoices.map(k => `
+                <div class="live-choice-btn" style="cursor:default;font-size:${getDynamicFontSize(q.choices[k], 'choice')};">
+                  <span class="choice-letter">${k}</span>
+                  <span>${escapeHtml(q.choices[k])}</span>
+                </div>
+              `).join('')}
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.4rem;flex-wrap:wrap;gap:0.65rem;">
+              <span id="hostAnsweredCount" style="font-weight:600;color:var(--text-secondary);">${currentState.answeredCount} / ${currentState.participants.length} answered</span>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <button id="endEarlyBtn" type="button" class="btn btn-secondary">End Session</button>
+                <button id="skipTimerBtn" type="button" class="btn btn-secondary">Skip Timer</button>
+              </div>
+            </div>
+          `;
+        }
         document.getElementById('skipTimerBtn').addEventListener('click', () => sock.send('host_skip_timer'));
         document.getElementById('endEarlyBtn').addEventListener('click', () => sock.send('host_end_now'));
         return;
@@ -463,33 +445,51 @@
       if (currentState.status === 'breakdown') {
         const q = currentState.question;
         const bd = currentState.breakdown;
-        const maxCount = Math.max(1, ...bd.activeChoices.map(k => bd.counts[k] || 0));
 
-        stage.innerHTML = `
-          <div class="question-stage-header">
-            <span class="badge">Question ${currentState.questionIndex + 1} / ${currentState.totalQuestions} Breakdown</span>
-            <span class="badge">Correct Answer: ${escapeHtml(bd.correct)}</span>
-          </div>
-          <div class="live-question-text" style="font-size:${getDynamicFontSize(q.text, 'question')};margin-bottom:0.65rem;">${escapeHtml(q.text)}</div>
-          <div class="bars-stage">
-            ${bd.activeChoices.map(k => {
-              const count = bd.counts[k] || 0;
-              const pct = count === 0 ? 4 : Math.max(12, Math.round((count / maxCount) * 100));
-              const isCorr = k === bd.correct;
-              return `
-                <div class="bar-col">
-                  <div class="bar-count-label">${count}</div>
-                  <div class="bar-fill ${isCorr ? 'is-correct' : ''}" style="height:${pct}%;"></div>
-                  <div class="bar-option-tag ${isCorr ? 'is-correct' : ''}">${k}${isCorr ? ' &#10003;' : ''}</div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem;flex-wrap:wrap;gap:0.65rem;">
-            <button id="endEarlyBtn" type="button" class="btn btn-secondary">End Session</button>
-            <button id="hostNextBtn" type="button" class="btn btn-primary btn-lg">Next &rarr;</button>
-          </div>
-        `;
+        if (isQuiz) {
+          stage.innerHTML = `
+            <div class="question-stage-header">
+              <span class="badge badge-quiz">Quiz Q${currentState.questionIndex + 1} Evaluated</span>
+            </div>
+            <div class="live-question-text" style="font-size:${getDynamicFontSize(q.text, 'question')};margin-bottom:0.65rem;">${escapeHtml(q.text)}</div>
+            <div class="panel-card" style="margin:1rem 0;text-align:left;">
+              <strong style="display:block;margin-bottom:0.4rem;">Model Reference Answer:</strong>
+              <div style="color:var(--text-secondary);font-size:0.92rem;line-height:1.4;">${escapeHtml(q.modelAnswer || '')}</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem;flex-wrap:wrap;gap:0.65rem;">
+              <button id="endEarlyBtn" type="button" class="btn btn-secondary">End Session</button>
+              <button id="hostNextBtn" type="button" class="btn btn-primary btn-lg">Next &rarr;</button>
+            </div>
+          `;
+        } else {
+          const maxCount = Math.max(1, ...bd.activeChoices.map(k => bd.counts[k] || 0));
+          const corrArr = Array.isArray(bd.correct) ? bd.correct : [bd.correct];
+          stage.innerHTML = `
+            <div class="question-stage-header">
+              <span class="badge">Q${currentState.questionIndex + 1} Breakdown</span>
+              <span class="badge">Correct: ${escapeHtml(corrArr.join(', '))}</span>
+            </div>
+            <div class="live-question-text" style="font-size:${getDynamicFontSize(q.text, 'question')};margin-bottom:0.65rem;">${escapeHtml(q.text)}</div>
+            <div class="bars-stage">
+              ${bd.activeChoices.map(k => {
+                const count = bd.counts[k] || 0;
+                const pct = count === 0 ? 4 : Math.max(12, Math.round((count / maxCount) * 100));
+                const isCorr = corrArr.includes(k);
+                return `
+                  <div class="bar-col">
+                    <div class="bar-count-label">${count}</div>
+                    <div class="bar-fill ${isCorr ? 'is-correct' : ''}" style="height:${pct}%;"></div>
+                    <div class="bar-option-tag ${isCorr ? 'is-correct' : ''}">${k}${isCorr ? ' &#10003;' : ''}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem;flex-wrap:wrap;gap:0.65rem;">
+              <button id="endEarlyBtn" type="button" class="btn btn-secondary">End Session</button>
+              <button id="hostNextBtn" type="button" class="btn btn-primary btn-lg">Next &rarr;</button>
+            </div>
+          `;
+        }
         const btn = document.getElementById('hostNextBtn');
         btn.addEventListener('click', () => sendNextOnce(btn));
         document.getElementById('endEarlyBtn').addEventListener('click', () => sock.send('host_end_now'));
@@ -498,8 +498,7 @@
 
       if (currentState.status === 'leaderboard') {
         const lb = currentState.leaderboard;
-        const lbKey = `${currentState.questionIndex}_${lb.top5.map(x => `${x.id}:${x.points}:${x.disconnected ? 1 : 0}`).join(',')}`;
-
+        const unit = isQuiz ? 'marks' : 'pts';
         stage.innerHTML = `
           <div class="question-stage-header">
             <div>
@@ -509,13 +508,13 @@
             <span class="badge">${lb.totalParticipants} Participant${lb.totalParticipants === 1 ? '' : 's'}</span>
           </div>
           <div class="leaderboard-list">
-            ${lb.top5.map((p, idx) => `
+            ${lb.top5.map(p => `
               <div class="lb-row rank-${p.rank}">
                 <div class="lb-left">
                   <span class="lb-rank">${p.disconnected ? '&mdash;' : (emojis[p.rank] || `#${p.rank}`)}</span>
                   <span class="lb-name">${escapeHtml(p.name)}</span>
                 </div>
-                <span id="lb_pts_${idx}" class="lb-points">${p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.prevPoints} pts`}</span>
+                <span class="lb-points">${p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.points} ${unit}`}</span>
               </div>
             `).join('')}
           </div>
@@ -529,15 +528,6 @@
         const btn = document.getElementById('hostNextBtn');
         btn.addEventListener('click', () => sendNextOnce(btn));
         document.getElementById('endEarlyBtn').addEventListener('click', () => sock.send('host_end_now'));
-        if (lastLbKey !== lbKey) {
-          lastLbKey = lbKey;
-          animateTop5Points(lb.top5);
-        } else {
-          lb.top5.forEach((p, i) => {
-            const el = document.getElementById(`lb_pts_${i}`);
-            if (el) el.innerHTML = p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.points} pts`;
-          });
-        }
       }
     }
   </script>

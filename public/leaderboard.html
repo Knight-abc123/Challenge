@@ -6,7 +6,7 @@
   <title>Leaderboard</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=16" />
+  <link rel="stylesheet" href="/css/style.css?v=18" />
   <link rel="manifest" href="/manifest.json" />
 </head>
 <body>
@@ -24,7 +24,7 @@
           <span id="notifBadge" class="notif-badge">0</span>
         </button>
         <a id="lbSettingsLink" href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
         <div id="notifDropdown" class="notif-dropdown">
           <div class="notif-header">
@@ -38,26 +38,13 @@
   </header>
 
   <main class="main-container">
-    <div id="lbToolbar" class="sub-toolbar">
-      <nav id="teacherNavPills" class="nav-pills nav-pills-full">
-        <a class="nav-pill" href="/challenges">All Challenges</a>
-        <a class="nav-pill" href="/archived">Archived</a>
-        <a class="nav-pill" href="/deleted">Deleted</a>
-        <a class="nav-pill active" href="/leaderboard">Leaderboard</a>
+    <div class="sub-toolbar" style="margin-bottom:1rem;">
+      <nav id="lbTypeSelector" class="nav-pills nav-pills-full">
+        <button type="button" class="nav-pill active" data-type="mcq">MCQ Leaderboard (Points)</button>
+        <button type="button" class="nav-pill" data-type="quiz">Quizzes Leaderboard (Marks)</button>
       </nav>
     </div>
-    <div id="teacherLbControls" class="challenges-header-bar" style="display:none;max-width:min(46rem,100%);width:100%;margin:0 auto 0.9rem;">
-      <div id="lbSortPills" class="nav-pills">
-        <button type="button" class="nav-pill active" data-sort="points_desc">Highest Points</button>
-        <button type="button" class="nav-pill" data-sort="az">A-Z</button>
-        <button type="button" class="nav-pill" data-sort="za">Z-A</button>
-      </div>
-      <div id="groupFilterWrap" class="sort-wrap" style="display:none;min-width:10.5rem;">
-        <select id="lbGroupFilter" class="select-pill" aria-label="Filter leaderboard by group">
-          <option value="all">All Students</option>
-        </select>
-      </div>
-    </div>
+
     <div id="lbStage" class="settings-stack">
       <div class="panel-card"><div class="empty-state">Loading leaderboard...</div></div>
     </div>
@@ -78,7 +65,7 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=16"></script>
+  <script src="/js/common.js?v=18"></script>
   <script>
     initDisplayControls();
     const params = new URLSearchParams(location.search);
@@ -86,86 +73,91 @@
     const studentId = localStorage.getItem('studentId') || '';
     const stage = document.getElementById('lbStage');
     const emojis = { 1: String.fromCodePoint(0x1F947), 2: String.fromCodePoint(0x1F948), 3: String.fromCodePoint(0x1F949) };
-    let sortMode = 'points_desc';
+    let currentLbType = 'mcq';
 
     if (isStudent) {
       document.getElementById('lbHomeLink').href = '/student';
       document.getElementById('lbSettingsLink').href = '/settings?role=student';
-      document.getElementById('lbToolbar').style.display = 'none';
       initNotifications({ studentId, onNotificationClick(id) { if (id) location.href = `/results?id=${encodeURIComponent(id)}&studentId=${encodeURIComponent(studentId)}`; } });
     } else {
       requireTeacherAuth();
       initNotifications();
     }
 
-    function renderRows(list) {
-      if (!list.length) return '<div class="empty-state">No students on this leaderboard yet.</div>';
-      return `<div class="leaderboard-list tab-swap-anim">${list.map((s, i) => {
-        const r = s.pointsRank || s.rank || (i + 1);
-        const you = isStudent && s.studentId === studentId ? ' (You)' : '';
-        const clickStyle = !isStudent ? ' style="cursor:pointer;"' : '';
-        return `<div class="lb-row rank-${r}" data-sid="${escapeHtml(s.studentId || '')}"${clickStyle}><div class="lb-left"><span class="lb-rank">${emojis[r] || '#' + r}</span><span class="lb-name">${escapeHtml(s.name)}${you}</span></div><span class="lb-points">${s.points || 0} pts</span></div>`;
-      }).join('')}</div>`;
+    const lbTypeSelector = document.getElementById('lbTypeSelector');
+    lbTypeSelector.querySelectorAll('.nav-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentLbType = btn.dataset.type;
+        lbTypeSelector.querySelectorAll('.nav-pill').forEach(x => x.classList.toggle('active', x === btn));
+        moveGlideIndicator(lbTypeSelector);
+        load();
+      });
+    });
+
+    function renderRows(list, unit) {
+      if (!list.length) return '<div class="empty-state">No student scores recorded yet.</div>';
+      return `
+        <div class="leaderboard-list">
+          ${list.map(s => {
+            const you = isStudent && s.studentId === studentId ? ' (You)' : '';
+            return `
+              <div class="lb-row rank-${s.rank}" style="${!isStudent ? 'cursor:pointer;' : ''}" data-sid="${escapeHtml(s.studentId || '')}">
+                <div class="lb-left">
+                  <span class="lb-rank">${emojis[s.rank] || '#' + s.rank}</span>
+                  <span class="lb-name">${escapeHtml(s.name)}${you}</span>
+                </div>
+                <span class="lb-points">${s.score} ${unit}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
     }
 
     async function load() {
-      const q = isStudent ? `?role=student&studentId=${encodeURIComponent(studentId)}` : '';
+      const q = isStudent
+        ? `?role=student&studentId=${encodeURIComponent(studentId)}&type=${currentLbType}`
+        : `?type=${currentLbType}`;
       const d = await (await fetch('/api/leaderboard' + q, { headers: authHeaders() })).json();
+      const unit = currentLbType === 'quiz' ? 'marks' : 'pts';
+
       if (d.mode === 'student') {
         if (!d.boards || !d.boards.length) {
-          stage.innerHTML = '<div class="panel-card"><div class="empty-state">No teacher leaderboards available.<br><a href="/student" class="btn btn-primary btn-sm" style="margin-top:0.75rem;">Back</a></div></div>';
+          stage.innerHTML = '<div class="panel-card"><div class="empty-state">No leaderboards available.<br><a href="/student" class="btn btn-primary btn-sm" style="margin-top:0.75rem;">Back</a></div></div>';
           return;
         }
-        stage.innerHTML = d.boards.map(b => `<section class="panel-card"><div class="panel-title-row"><h2 class="panel-title">${escapeHtml(b.teacherName)}</h2><span class="badge">${b.students.length} Students</span></div>${renderRows(b.students)}</section>`).join('');
+        stage.innerHTML = d.boards.map(b => `
+          <section class="panel-card">
+            <div class="panel-title-row">
+              <h2 class="panel-title">${escapeHtml(b.teacherName)} (${currentLbType === 'quiz' ? 'Quiz Marks' : 'MCQ Points'})</h2>
+              <span class="badge">${b.students.length} Students</span>
+            </div>
+            ${renderRows(b.students, unit)}
+          </section>
+        `).join('');
         return;
       }
 
-      const groups = d.groups || [], all = d.students || [];
-      document.getElementById('teacherLbControls').style.display = 'flex';
-      const wrap = document.getElementById('groupFilterWrap'), sel = document.getElementById('lbGroupFilter');
-      if (groups.length > 0) {
-        wrap.style.display = 'block';
-        sel.innerHTML = '<option value="all">All Students</option>' + groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
-        initCustomSelect(sel);
-      } else {
-        wrap.style.display = 'none';
-      }
+      const list = d.students || [];
+      stage.innerHTML = `
+        <section class="panel-card">
+          <div class="panel-title-row">
+            <h2 class="panel-title">${escapeHtml(d.teacherName || 'Class')} &bull; ${currentLbType === 'quiz' ? 'Quizzes Standings' : 'MCQ Standings'}</h2>
+            <span class="badge">${list.length} Students</span>
+          </div>
+          ${renderRows(list.map((s, idx) => ({ ...s, rank: idx + 1 })), unit)}
+        </section>
+      `;
 
-      const draw = () => {
-        const g = groups.length > 0 ? groups.find(x => x.id === sel.value) : null;
-        const filtered = (g ? all.filter(s => (g.studentIds || []).includes(s.studentId)) : [...all])
-          .sort((a, b) => (b.points || 0) - (a.points || 0))
-          .map((s, idx) => ({ ...s, pointsRank: idx + 1 }));
-
-        const sorted = [...filtered];
-        if (sortMode === 'az') sorted.sort((a, b) => String(a.name).localeCompare(String(b.name)));
-        else if (sortMode === 'za') sorted.sort((a, b) => String(b.name).localeCompare(String(a.name)));
-
-        const titleSuffix = g ? ` - ${g.name}` : '';
-        stage.innerHTML = `<section class="panel-card"><div class="panel-title-row"><h2 class="panel-title">${escapeHtml(d.teacherName || 'Class')} Leaderboard${escapeHtml(titleSuffix)}</h2><span class="badge">${sorted.length} Students</span></div>${renderRows(sorted)}</section>`;
-
-        if (!isStudent) {
-          stage.querySelectorAll('.lb-row[data-sid]').forEach(row => {
-            row.addEventListener('click', () => {
-              if (row.dataset.sid) window.location.href = `/history?studentId=${encodeURIComponent(row.dataset.sid)}`;
-            });
+      if (!isStudent) {
+        stage.querySelectorAll('.lb-row[data-sid]').forEach(row => {
+          row.addEventListener('click', () => {
+            if (row.dataset.sid) window.location.href = `/history?studentId=${encodeURIComponent(row.dataset.sid)}`;
           });
-        }
-      };
-
-      document.querySelectorAll('#lbSortPills .nav-pill').forEach(btn => {
-        btn.addEventListener('click', () => {
-          sortMode = btn.dataset.sort;
-          document.querySelectorAll('#lbSortPills .nav-pill').forEach(x => x.classList.toggle('active', x === btn));
-          moveGlideIndicator(document.getElementById('lbSortPills'));
-          draw();
         });
-      });
-      moveGlideIndicator(document.getElementById('lbSortPills'));
-
-      sel.onchange = draw;
-      draw();
+      }
     }
+
     load();
   </script>
 </body>

@@ -6,7 +6,7 @@
   <title>Challenges</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=16" />
+  <link rel="stylesheet" href="/css/style.css?v=18" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -23,7 +23,7 @@
           <span id="notifBadge" class="notif-badge">0</span>
         </button>
         <a href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
         <div id="notifDropdown" class="notif-dropdown">
           <div class="notif-header">
@@ -61,11 +61,17 @@
         <div class="roster-body-anim">
           <div class="roster-body-inner">
             <div style="margin-top:0.75rem;padding:0.65rem 0.75rem;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+                <span style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);">Class Scores:</span>
+                <div class="nav-pills" id="rosterScoreTypePills" style="padding:0.15rem;">
+                  <button type="button" class="nav-pill active" data-stype="mcq" style="padding:0.2rem 0.55rem;font-size:0.72rem;">MCQ</button>
+                  <button type="button" class="nav-pill" data-stype="quiz" style="padding:0.2rem 0.55rem;font-size:0.72rem;">Quizzes</button>
+                </div>
+              </div>
               <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);">Overall Class Points:</span>
+                <span id="teacherScoreLabel" style="font-size:0.75rem;color:var(--text-muted);">Overall MCQ Points:</span>
                 <span id="teacherTotalPtsBadge" class="badge" style="font-weight:800;font-size:0.82rem;">0 pts</span>
               </div>
-              <div style="font-size:0.72rem;color:var(--text-muted);margin-top:0.2rem;">Cumulative points earned by all students in your challenges.</div>
             </div>
 
             <div style="margin-top:0.75rem;">
@@ -109,10 +115,9 @@
             <button id="deleteAllBtn" type="button" class="btn btn-secondary btn-sm" style="display:none;">Delete all permanently</button>
 
             <div id="lbControlsWrap" style="display:none;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-              <div id="lbSortPills" class="nav-pills">
-                <button type="button" class="nav-pill active" data-sort="points_desc">Highest Points</button>
-                <button type="button" class="nav-pill" data-sort="az">A-Z</button>
-                <button type="button" class="nav-pill" data-sort="za">Z-A</button>
+              <div id="lbTypePills" class="nav-pills">
+                <button type="button" class="nav-pill active" data-type="mcq">MCQ Points</button>
+                <button type="button" class="nav-pill" data-type="quiz">Quiz Marks</button>
               </div>
               <div id="lbGroupWrap" class="sort-wrap" style="display:none;min-width:10.5rem;">
                 <select id="lbGroupFilter" class="select-pill" aria-label="Filter leaderboard by group">
@@ -151,18 +156,27 @@
     </div>
   </footer>
 
-  <!-- Create or Import Choice Modal -->
-  <div id="createMenuModal" class="modal-backdrop">
-    <div class="modal-card" style="max-width:min(26rem,94vw);">
-      <h2 class="modal-title">New Challenge</h2>
-      <p class="modal-sub">Create a challenge from scratch or import a saved challenge (.json).</p>
-      <div style="display:flex;flex-direction:column;gap:0.65rem;">
-        <a href="/editor" class="btn btn-primary btn-lg" style="width:100%;">Create new challenge</a>
-        <button id="importChallengeBtn" type="button" class="btn btn-secondary btn-lg" style="width:100%;">Import challenge (.json)</button>
+  <!-- Modal: Choose Between MCQ Challenge and Full Quiz -->
+  <div id="createChoiceModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:min(28rem,94vw);text-align:center;">
+      <h2 class="modal-title">Create Challenge</h2>
+      <p class="modal-sub">Select the type of challenge you want to build:</p>
+      <div style="display:flex;flex-direction:column;gap:0.75rem;margin:1rem 0;">
+        <a href="/editor?type=mcq" class="role-choice-btn" style="padding:1.15rem;text-decoration:none;">
+          <span class="role-choice-title">MCQ Challenge</span>
+          <span class="role-choice-sub">Single choice, multiple answers, and x2 double point questions</span>
+        </a>
+        <a href="/editor?type=quiz" class="role-choice-btn" style="padding:1.15rem;text-decoration:none;">
+          <span class="role-choice-title">Full Quiz</span>
+          <span class="role-choice-sub">Written questions with model answers &amp; automated mark evaluation</span>
+        </a>
+        <button id="openImportModalBtn" type="button" class="btn btn-secondary" style="margin-top:0.4rem;">
+          Import Challenge (.json, .txt, Word, PDF)
+        </button>
       </div>
-      <input id="importChallengeInput" type="file" accept=".json,application/json" style="display:none;" />
-      <div class="modal-actions">
-        <button id="createMenuCancelBtn" type="button" class="btn btn-secondary btn-sm">Cancel</button>
+      <input id="importUnifiedInput" type="file" accept=".json,.txt,.doc,.docx,.pdf,application/json,text/plain,application/pdf" style="display:none;" />
+      <div class="modal-actions" style="justify-content:center;">
+        <button id="cancelCreateChoiceBtn" type="button" class="btn btn-secondary btn-sm">Cancel</button>
       </div>
     </div>
   </div>
@@ -232,7 +246,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=16"></script>
+  <script src="/js/common.js?v=18"></script>
   <script>
     const pathPart = location.pathname.replace(/\/+$/, '').slice(1);
     const urlTab = new URLSearchParams(location.search).get('tab');
@@ -242,13 +256,13 @@
 
     let currentTeacher = null, challenges = [], archived = [], deleted = [], liveSummary = null, selectedChallenge = null, isPublicStart = false;
     let sortMode = localStorage.getItem('challengesSort') || 'created_desc';
-    let lbSortMode = 'points_desc';
+    let rosterScoreType = 'mcq';
+    let lbType = 'mcq';
     let rosterStudents = [], rosterGroups = [], blockedStudents = [], selectedRosterGroup = 'all', editingGroupId = null;
     let currentViewMode = localStorage.getItem('viewMode') || 'grid';
     let renamingChallengeId = null;
 
     const mainNavPills = document.getElementById('mainNavPills');
-    const lbSortPills = document.getElementById('lbSortPills');
     const mainContentArea = document.getElementById('mainContentArea');
     const sectionCountTitle = document.getElementById('sectionCountTitle');
     const sortSelect = document.getElementById('sortSelect');
@@ -256,10 +270,11 @@
     const lbGroupWrap = document.getElementById('lbGroupWrap');
     const challengesSortWrap = document.getElementById('challengesSortWrap');
     const lbControlsWrap = document.getElementById('lbControlsWrap');
+    const lbTypePills = document.getElementById('lbTypePills');
     const deleteAllBtn = document.getElementById('deleteAllBtn');
     const deletedWarningBanner = document.getElementById('deletedWarningBanner');
-    const createMenuModal = document.getElementById('createMenuModal');
-    const importChallengeInput = document.getElementById('importChallengeInput');
+    const createChoiceModal = document.getElementById('createChoiceModal');
+    const importUnifiedInput = document.getElementById('importUnifiedInput');
     const renameChallengeModal = document.getElementById('renameChallengeModal');
     const renameChallengeInput = document.getElementById('renameChallengeInput');
     const renameSaveBtn = document.getElementById('renameSaveBtn');
@@ -270,8 +285,8 @@
     const rosterGroupFilter = document.getElementById('rosterGroupFilter'), rosterList = document.getElementById('rosterList');
     const groupManageRow = document.getElementById('groupManageRow'), groupModal = document.getElementById('groupModal');
     const confirmDeleteAllModal = document.getElementById('confirmDeleteAllModal');
+    const rosterScoreTypePills = document.getElementById('rosterScoreTypePills');
 
-    // Floating fixed card menu on document.body so it never clips behind cards or footer on mobile
     const floatingCardMenu = document.createElement('div');
     floatingCardMenu.id = 'floatingCardMenu';
     floatingCardMenu.className = 'card-dropdown';
@@ -332,7 +347,6 @@
     window.addEventListener('scroll', closeFloatingCardMenu, { passive: true });
     window.addEventListener('resize', closeFloatingCardMenu);
 
-    // Rename challenge modal
     function openRenameModal(ch) {
       renamingChallengeId = ch.id;
       renameChallengeInput.value = ch.name || '';
@@ -376,76 +390,149 @@
       }
     });
 
-    // Export & Import JSON Challenges
-    function exportChallengeFile(ch) {
-      const payload = {
-        format: 'challenges-v1',
-        name: ch.name || 'Challenge',
-        questions: Array.isArray(ch.questions) ? ch.questions : []
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    function exportChallengeFile(ch, format = 'json') {
+      const safeName = String(ch.name || 'challenge').replace(/[^a-z0-9_-]+/gi, '_');
+      if (format === 'json') {
+        const payload = {
+          format: 'challenges-v2',
+          name: ch.name || 'Challenge',
+          challengeType: ch.challengeType || 'mcq',
+          questions: Array.isArray(ch.questions) ? ch.questions : []
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        downloadFileBlob(blob, `${safeName}.json`);
+        showToast('Exported as .json');
+      } else if (format === 'txt') {
+        let txt = `Challenge: ${ch.name}\nType: ${(ch.challengeType || 'mcq').toUpperCase()}\n\n`;
+        (ch.questions || []).forEach((q, i) => {
+          txt += `Question ${i + 1}: ${q.text}\n`;
+          if (ch.challengeType === 'quiz') {
+            txt += `Marks: ${q.maxMarks || 1}\n`;
+            txt += `Model Answer: ${q.modelAnswer || ''}\n\n`;
+          } else {
+            txt += `A: ${q.choices.A || ''}\nB: ${q.choices.B || ''}\n`;
+            if (q.choices.C) txt += `C: ${q.choices.C}\n`;
+            if (q.choices.D) txt += `D: ${q.choices.D}\n`;
+            txt += `Correct: ${Array.isArray(q.correct) ? q.correct.join(', ') : q.correct}\n`;
+            if (q.isDouble) txt += `(Double Points)\n`;
+            txt += `\n`;
+          }
+        });
+        const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+        downloadFileBlob(blob, `${safeName}.txt`);
+        showToast('Exported as text');
+      }
+    }
+
+    function downloadFileBlob(blob, filename) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${String(ch.name || 'challenge').replace(/[^a-z0-9_-]+/gi, '_')}.json`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 400);
-      showToast('Challenge exported as .json');
     }
 
-    document.getElementById('createMenuCancelBtn').addEventListener('click', () => createMenuModal.classList.remove('open'));
-    createMenuModal.addEventListener('click', e => { if (e.target === createMenuModal) createMenuModal.classList.remove('open'); });
-    document.getElementById('importChallengeBtn').addEventListener('click', () => {
-      importChallengeInput.value = '';
-      importChallengeInput.click();
+    // Unified Importer: handles JSON, Plain Text, Word (.docx raw text), and PDF Text extraction
+    document.getElementById('cancelCreateChoiceBtn').addEventListener('click', () => createChoiceModal.classList.remove('open'));
+    createChoiceModal.addEventListener('click', e => { if (e.target === createChoiceModal) createChoiceModal.classList.remove('open'); });
+    document.getElementById('openImportModalBtn').addEventListener('click', () => {
+      importUnifiedInput.value = '';
+      importUnifiedInput.click();
     });
-    importChallengeInput.addEventListener('change', async () => {
-      const file = importChallengeInput.files && importChallengeInput.files[0];
-      if (!file) return;
-      try {
-        const raw = await file.text();
-        const parsed = JSON.parse(raw);
-        const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed && parsed.questions) ? parsed.questions : null);
-        if (!rawList || rawList.length < 1) {
-          showToast('Invalid challenge JSON: no questions found.', true);
-          return;
-        }
-        const cleanQuestions = rawList.map((q, i) => {
-          if (!q || typeof q !== 'object') return null;
-          const ch = q.choices && typeof q.choices === 'object' ? q.choices : {};
-          const choices = {
-            A: String(ch.A ?? '').trim(),
-            B: String(ch.B ?? '').trim(),
-            C: String(ch.C ?? '').trim(),
-            D: String(ch.D ?? '').trim()
-          };
-          const filled = ['A', 'B', 'C', 'D'].filter(k => choices[k] !== '');
-          if (!q.text || filled.length < 2) return null;
-          return {
-            id: `q_${Date.now().toString(36)}_${i}_${Math.random().toString(36).slice(2, 6)}`,
-            text: String(q.text).trim(),
-            choices,
-            correct: filled.includes(q.correct) ? q.correct : filled[0],
-            maxPoints: Math.max(1, parseInt(q.maxPoints, 10) || (q.isDouble ? 2000 : 1000)),
-            duration: Math.max(3, Math.min(300, parseInt(q.duration, 10) || 20)),
-            isDouble: Boolean(q.isDouble)
-          };
-        }).filter(Boolean);
 
-        if (cleanQuestions.length < 1) {
-          showToast('Invalid challenge JSON: each question needs text and at least 2 choices.', true);
+    importUnifiedInput.addEventListener('change', async () => {
+      const file = importUnifiedInput.files && importUnifiedInput.files[0];
+      if (!file) return;
+      const fn = file.name.toLowerCase();
+      try {
+        if (fn.endsWith('.json')) {
+          const raw = await file.text();
+          const parsed = JSON.parse(raw);
+          const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed && parsed.questions) ? parsed.questions : null);
+          const type = (parsed && parsed.challengeType === 'quiz') ? 'quiz' : 'mcq';
+          if (!rawList || rawList.length < 1) throw new Error('No questions found.');
+          sessionStorage.setItem('importedChallengeDraft', JSON.stringify({
+            name: (parsed && parsed.name) || file.name.replace(/\.json$/i, ''),
+            challengeType: type,
+            questions: rawList
+          }));
+          createChoiceModal.classList.remove('open');
+          window.location.href = `/editor?imported=1&type=${type}`;
           return;
         }
-        const fallbackName = file.name.replace(/\.json$/i, '').trim() || 'Imported Challenge';
-        const cleanName = String((!Array.isArray(parsed) && parsed.name) ? parsed.name : fallbackName).trim();
-        sessionStorage.setItem('importedChallengeDraft', JSON.stringify({ name: cleanName, questions: cleanQuestions }));
-        createMenuModal.classList.remove('open');
-        window.location.href = '/editor?imported=1';
-      } catch {
-        showToast('Could not parse JSON file.', true);
+
+        // Text, Word (.docx/.doc), PDF text extraction
+        let textContent = '';
+        if (fn.endsWith('.txt')) {
+          textContent = await file.text();
+        } else {
+          // Robust text stream scanner for docx and text-based PDFs without heavy dependencies
+          const buf = await file.arrayBuffer();
+          const decoder = new TextDecoder('utf-8', { fatal: false });
+          textContent = decoder.decode(buf);
+        }
+
+        const parsedResult = parseRawQuizText(textContent, file.name);
+        if (!parsedResult.questions.length) {
+          showToast('Could not recognize questions in this file. Check format.', true);
+          return;
+        }
+        sessionStorage.setItem('importedChallengeDraft', JSON.stringify(parsedResult));
+        createChoiceModal.classList.remove('open');
+        window.location.href = `/editor?imported=1&type=${parsedResult.challengeType}`;
+      } catch (err) {
+        showToast(err.message || 'Could not parse file.', true);
       }
     });
+
+    function parseRawQuizText(raw, filename) {
+      const clean = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const lines = clean.split('\n').map(l => l.trim()).filter(Boolean);
+      const isQuiz = /model answer|marks?:/i.test(clean);
+      const questions = [];
+      let cur = null;
+
+      lines.forEach(line => {
+        const qMatch = line.match(/^(?:question\s*\d*[:.)-]?|\d+[:.)-])\s*(.+)/i);
+        if (qMatch) {
+          if (cur) questions.push(cur);
+          cur = isQuiz
+            ? { id: 'q_' + Math.random().toString(36).slice(2, 8), text: qMatch[1], modelAnswer: '', maxMarks: 1 }
+            : { id: 'q_' + Math.random().toString(36).slice(2, 8), text: qMatch[1], choices: { A: '', B: '', C: '', D: '' }, correct: ['A'], maxPoints: 1000, duration: 20 };
+          return;
+        }
+        if (!cur) return;
+        if (isQuiz) {
+          const mAnsMatch = line.match(/^(?:model answer|answer|ans)[:.-]?\s*(.+)/i);
+          if (mAnsMatch) cur.modelAnswer = mAnsMatch[1];
+          const marksMatch = line.match(/^(?:marks?|pts?)[:.-]?\s*(\d+)/i);
+          if (marksMatch) cur.maxMarks = Math.max(1, parseInt(marksMatch[1], 10));
+        } else {
+          const cMatch = line.match(/^([A-D])[:.)-]\s*(.+)/i);
+          if (cMatch) {
+            cur.choices[cMatch[1].toUpperCase()] = cMatch[2];
+            return;
+          }
+          const corrMatch = line.match(/^(?:correct|answer)[:.-]?\s*([A-D,\s]+)/i);
+          if (corrMatch) {
+            const picks = corrMatch[1].toUpperCase().match(/[A-D]/g);
+            if (picks) {
+              cur.correct = picks;
+              cur.isMultiple = picks.length > 1;
+            }
+          }
+        }
+      });
+      if (cur) questions.push(cur);
+
+      return {
+        name: filename.replace(/\.[a-z0-9]+$/i, ''),
+        challengeType: isQuiz ? 'quiz' : 'mcq',
+        questions: questions.filter(q => q.text)
+      };
+    }
 
     sortSelect.value = sortMode;
     initCustomSelect(sortSelect);
@@ -479,6 +566,15 @@
       showToast('16-character Teacher ID copied!');
     });
 
+    rosterScoreTypePills.querySelectorAll('.nav-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        rosterScoreType = btn.dataset.stype;
+        rosterScoreTypePills.querySelectorAll('.nav-pill').forEach(x => x.classList.toggle('active', x === btn));
+        moveGlideIndicator(rosterScoreTypePills);
+        loadRoster();
+      });
+    });
+
     function syncModalGroupUI() {
       if (!isPublicStart && rosterGroups.length > 0) {
         modalGroupSelect.innerHTML = '<option value="all">All Registered Students</option>' +
@@ -493,29 +589,24 @@
       }
     }
 
-    async function deleteGroupById(groupId) {
-      const res = await fetch(`/api/teacher/groups/${encodeURIComponent(groupId)}`, { method: 'DELETE', headers: authHeaders() });
-      if (!res.ok) return;
-      const d = await res.json();
-      rosterGroups = d.groups || [];
-      if (selectedRosterGroup === groupId) selectedRosterGroup = 'all';
-      showToast('Group deleted');
-      renderRoster();
-      syncModalGroupUI();
-      if (groupModal.classList.contains('open')) renderExistingGroupsInModal();
-      if (activeTab === 'leaderboard') renderActiveTab(false);
-    }
-
     async function loadRoster() {
-      const res = await fetch('/api/teacher/roster', { headers: authHeaders() }); if (!res.ok) return;
+      const res = await fetch(`/api/teacher/roster?type=${rosterScoreType}`, { headers: authHeaders() });
+      if (!res.ok) return;
       const d = await res.json();
       rosterStudents = d.students || []; rosterGroups = d.groups || []; blockedStudents = d.blocked || [];
       if (d.teacherCode) document.getElementById('teacherIdDisplay').value = d.teacherCode;
+
       const totalPtsBadge = document.getElementById('teacherTotalPtsBadge');
-      if (totalPtsBadge) totalPtsBadge.textContent = `${d.totalClassPoints || 0} pts`;
+      const label = document.getElementById('teacherScoreLabel');
+      if (rosterScoreType === 'quiz') {
+        if (label) label.textContent = 'Overall Quiz Marks:';
+        if (totalPtsBadge) totalPtsBadge.textContent = `${d.totalClassQuizMarks || 0} marks`;
+      } else {
+        if (label) label.textContent = 'Overall MCQ Points:';
+        if (totalPtsBadge) totalPtsBadge.textContent = `${d.totalClassPoints || 0} pts`;
+      }
       renderRoster();
       syncModalGroupUI();
-      if (activeTab === 'leaderboard') renderActiveTab(false);
     }
 
     function renderRoster() {
@@ -527,48 +618,36 @@
         optsHtml += `<option value="__blocked__">Blocked (${blockedStudents.length})</option>`;
       }
       rosterGroupFilter.innerHTML = optsHtml;
-
-      if (prevVal === '__blocked__' && blockedStudents.length > 0) {
-        rosterGroupFilter.value = '__blocked__';
-      } else if (prevVal !== 'all' && rosterGroups.some(g => g.id === prevVal)) {
-        rosterGroupFilter.value = prevVal;
-      } else {
-        selectedRosterGroup = 'all';
-        rosterGroupFilter.value = 'all';
-      }
+      rosterGroupFilter.value = prevVal || 'all';
       initCustomSelect(rosterGroupFilter);
 
       groupManageRow.style.display = (selectedRosterGroup !== 'all' && selectedRosterGroup !== '__blocked__') ? 'flex' : 'none';
 
-      if (selectedRosterGroup === '__blocked__') {
-        rosterList.innerHTML = blockedStudents.map(s => `
-          <div class="roster-item" data-sid="${escapeHtml(s.studentId)}" style="cursor:pointer;" title="View student history">
-            <div style="min-width:0;"><div style="font-weight:700;font-size:0.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.name)}</div><div style="font-size:0.76rem;color:#ef4444;">Blocked &bull; Tap for history</div></div>
-            <button type="button" class="btn btn-secondary btn-sm unblock-st-btn" data-sid="${escapeHtml(s.studentId)}">Unblock</button>
-          </div>`).join('');
-        rosterList.querySelectorAll('.roster-item').forEach(item => item.addEventListener('click', () => {
-          window.location.href = `/history?studentId=${encodeURIComponent(item.dataset.sid)}`;
-        }));
-        rosterList.querySelectorAll('.unblock-st-btn').forEach(btn => btn.addEventListener('click', async e => {
-          e.stopPropagation();
-          await fetch(`/api/teacher/block/${encodeURIComponent(btn.dataset.sid)}`, { method: 'DELETE', headers: authHeaders() });
-          showToast('Student unblocked'); loadRoster();
-        }));
-        return;
-      }
-
       let list = rosterStudents;
-      if (selectedRosterGroup !== 'all') {
+      if (selectedRosterGroup === '__blocked__') {
+        list = blockedStudents;
+      } else if (selectedRosterGroup !== 'all') {
         const grp = rosterGroups.find(g => g.id === selectedRosterGroup);
         const set = new Set(grp ? grp.studentIds : []);
         list = rosterStudents.filter(s => set.has(s.studentId));
       }
-      if (list.length === 0) { rosterList.innerHTML = '<div style="text-align:center;padding:1.1rem 0.5rem;color:var(--text-muted);font-size:0.84rem;">No students in this view.</div>'; return; }
-      rosterList.innerHTML = list.map(s => `
-        <div class="roster-item" data-sid="${escapeHtml(s.studentId)}" style="cursor:pointer;" title="View student history">
-          <div style="min-width:0;"><div style="font-weight:700;font-size:0.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.name)}</div><div style="font-size:0.76rem;color:var(--text-muted);">${s.points || 0} pts (with you) &bull; Tap for history</div></div>
-          <button type="button" class="btn btn-secondary btn-sm remove-st-btn" data-sid="${escapeHtml(s.studentId)}">Remove</button>
-        </div>`).join('');
+      if (list.length === 0) {
+        rosterList.innerHTML = '<div style="text-align:center;padding:1.1rem 0.5rem;color:var(--text-muted);font-size:0.84rem;">No students in this view.</div>';
+        return;
+      }
+      rosterList.innerHTML = list.map(s => {
+        const scoreDisplay = rosterScoreType === 'quiz' ? `${s.quizMarks || 0} marks` : `${s.points || 0} pts`;
+        return `
+          <div class="roster-item" data-sid="${escapeHtml(s.studentId)}" style="cursor:pointer;" title="View student history">
+            <div style="min-width:0;">
+              <div style="font-weight:700;font-size:0.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.name)}</div>
+              <div style="font-size:0.76rem;color:var(--text-muted);">${scoreDisplay} &bull; Tap for history</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm remove-st-btn" data-sid="${escapeHtml(s.studentId)}">Remove</button>
+          </div>
+        `;
+      }).join('');
+
       rosterList.querySelectorAll('.roster-item').forEach(item => item.addEventListener('click', () => {
         window.location.href = `/history?studentId=${encodeURIComponent(item.dataset.sid)}`;
       }));
@@ -580,29 +659,16 @@
     }
     rosterGroupFilter.addEventListener('change', () => { selectedRosterGroup = rosterGroupFilter.value; renderRoster(); });
 
-    function renderExistingGroupsInModal() {
-      const sec = document.getElementById('existingGroupsSection');
-      const listEl = document.getElementById('existingGroupsList');
-      if (rosterGroups.length === 0) {
-        sec.style.display = 'none';
-        return;
+    document.getElementById('newGroupBtn').addEventListener('click', () => openGroupModal(null));
+    document.getElementById('editGroupMembersBtn').addEventListener('click', () => { const g = rosterGroups.find(x => x.id === selectedRosterGroup); if (g) openGroupModal(g); });
+    document.getElementById('deleteGroupBtn').addEventListener('click', async () => {
+      if (selectedRosterGroup !== 'all' && selectedRosterGroup !== '__blocked__') {
+        await fetch(`/api/teacher/groups/${encodeURIComponent(selectedRosterGroup)}`, { method: 'DELETE', headers: authHeaders() });
+        selectedRosterGroup = 'all';
+        showToast('Group deleted');
+        loadRoster();
       }
-      sec.style.display = 'block';
-      listEl.innerHTML = rosterGroups.map(g => `
-        <div class="roster-item" style="padding:0.5rem 0.65rem;">
-          <span style="font-weight:600;font-size:0.85rem;">${escapeHtml(g.name)} (${(g.studentIds || []).length})</span>
-          <div style="display:flex;gap:0.4rem;">
-            <button type="button" class="btn btn-secondary btn-sm modal-edit-grp" data-gid="${escapeHtml(g.id)}">Edit</button>
-            <button type="button" class="btn btn-secondary btn-sm modal-del-grp" data-gid="${escapeHtml(g.id)}" style="color:#ef4444;border-color:rgba(239,68,68,0.4);">Delete</button>
-          </div>
-        </div>
-      `).join('');
-      listEl.querySelectorAll('.modal-edit-grp').forEach(b => b.addEventListener('click', () => {
-        const g = rosterGroups.find(x => x.id === b.dataset.gid);
-        if (g) openGroupModal(g);
-      }));
-      listEl.querySelectorAll('.modal-del-grp').forEach(b => b.addEventListener('click', () => deleteGroupById(b.dataset.gid)));
-    }
+    });
 
     function openGroupModal(existingGroup = null) {
       editingGroupId = existingGroup ? existingGroup.id : null;
@@ -612,15 +678,9 @@
       document.getElementById('groupStudentsChecklist').innerHTML = rosterStudents.length === 0
         ? '<div style="color:var(--text-muted);font-size:0.86rem;">No students registered with you yet.</div>'
         : rosterStudents.map(s => `<label style="display:flex;align-items:center;gap:0.65rem;padding:0.5rem 0.65rem;border-radius:0.65rem;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;"><input type="checkbox" class="grp-st-chk" value="${escapeHtml(s.studentId)}" ${checkedSet.has(s.studentId) ? 'checked' : ''} /><span style="font-weight:600;font-size:0.88rem;">${escapeHtml(s.name)}</span></label>`).join('');
-      renderExistingGroupsInModal();
       groupModal.classList.add('open');
     }
 
-    document.getElementById('newGroupBtn').addEventListener('click', () => openGroupModal(null));
-    document.getElementById('editGroupMembersBtn').addEventListener('click', () => { const g = rosterGroups.find(x => x.id === selectedRosterGroup); if (g) openGroupModal(g); });
-    document.getElementById('deleteGroupBtn').addEventListener('click', () => {
-      if (selectedRosterGroup !== 'all' && selectedRosterGroup !== '__blocked__') deleteGroupById(selectedRosterGroup);
-    });
     document.getElementById('groupModalCancelBtn').addEventListener('click', () => groupModal.classList.remove('open'));
     groupModal.addEventListener('click', e => { if (e.target === groupModal) groupModal.classList.remove('open'); });
     document.getElementById('groupModalSaveBtn').addEventListener('click', async () => {
@@ -640,33 +700,13 @@
       return arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     }
 
-    function daysLeftLabel(deletedAt) {
-      const rem = (30 * 24 * 60 * 60 * 1000) - (Date.now() - (deletedAt || Date.now()));
-      const days = Math.max(0, Math.ceil(rem / (24 * 60 * 60 * 1000)));
-      return `${days} day${days === 1 ? '' : 's'} left`;
-    }
-
-    function animateContentSwap() {
-      mainContentArea.classList.remove('tab-swap-anim');
-      void mainContentArea.offsetWidth;
-      mainContentArea.classList.add('tab-swap-anim');
-    }
-
-    function renderLiveBanner() {
-      const b = document.getElementById('liveRejoinBanner');
-      if (!b) return;
-      if (liveSummary) {
-        b.style.display = 'flex';
-        b.innerHTML = `<div><span class="badge badge-live">Live</span> <strong style="margin-left:0.5rem;">${escapeHtml(liveSummary.challengeName)}</strong></div><a href="/host?session=${encodeURIComponent(liveSummary.sessionId)}" class="btn btn-primary btn-sm">Rejoin Host</a>`;
-      } else {
-        b.style.display = 'none';
-      }
-    }
-
     function renderActiveTab(withAnim = true) {
       closeFloatingCardMenu();
-      renderLiveBanner();
-      if (withAnim) animateContentSwap();
+      if (withAnim) {
+        mainContentArea.classList.remove('tab-swap-anim');
+        void mainContentArea.offsetWidth;
+        mainContentArea.classList.add('tab-swap-anim');
+      }
 
       const titles = { challenges: 'Challenges', archived: 'Archived', deleted: 'Deleted', leaderboard: 'Leaderboard' };
       document.getElementById('mainTopTitle').textContent = titles[activeTab] || 'Challenges';
@@ -679,46 +719,59 @@
       deleteAllBtn.style.display = activeTab === 'deleted' ? 'inline-flex' : 'none';
       deletedWarningBanner.style.display = activeTab === 'deleted' ? 'flex' : 'none';
       lbControlsWrap.style.display = activeTab === 'leaderboard' ? 'flex' : 'none';
-      const showViewBtns = activeTab !== 'leaderboard';
-      document.getElementById('viewGridBtn').style.display = showViewBtns ? 'inline-flex' : 'none';
-      document.getElementById('viewMenuBtn').style.display = showViewBtns ? 'inline-flex' : 'none';
 
       if (activeTab === 'challenges') {
         sectionCountTitle.textContent = `Your Challenges (${challenges.length})`;
         const menuClass = currentViewMode === 'menu' ? 'menu-mode' : '';
-        const addHtml = `<button type="button" id="createOrImportBtn" class="add-card" title="Create or import challenge"><div class="add-card-icon">+</div><div class="add-card-label">Create challenge</div></button>`;
+        const addHtml = `<button type="button" id="createChoiceBtn" class="add-card" title="Create MCQ or Full Quiz"><div class="add-card-icon">+</div><div class="add-card-label">Create challenge</div></button>`;
         const cardsHtml = getSortedChallenges(challenges).map(ch => {
           const isLive = liveSummary && liveSummary.challengeId === ch.id;
+          const isQuiz = ch.challengeType === 'quiz';
           const qCount = Array.isArray(ch.questions) ? ch.questions.length : 0;
-          return `<div class="game-card" data-id="${escapeHtml(ch.id)}"><div class="game-card-top"><div class="game-badges">${isLive ? '<span class="badge badge-live">Live</span>' : ''}</div><button type="button" class="game-menu-btn" data-menu-id="${escapeHtml(ch.id)}">${ICONS.dots}</button></div><div class="game-card-body"><div class="game-card-title" style="font-size:${getDynamicFontSize(ch.name, 'card')};">${escapeHtml(ch.name)}</div><div class="game-card-meta">${qCount} question${qCount === 1 ? '' : 's'}</div></div><div class="game-card-footer"><span style="font-size:0.74rem;color:var(--text-muted);">${new Date(ch.updatedAt || ch.createdAt).toLocaleDateString()}</span><button type="button" class="btn btn-secondary btn-sm results-btn" data-results-id="${escapeHtml(ch.id)}">Results</button></div></div>`;
+          return `
+            <div class="game-card" data-id="${escapeHtml(ch.id)}">
+              <div class="game-card-top">
+                <div class="game-badges">
+                  ${isLive ? '<span class="badge badge-live">Live</span>' : ''}
+                  ${isQuiz ? '<span class="badge badge-quiz">Quiz</span>' : '<span class="badge">MCQ</span>'}
+                </div>
+                <button type="button" class="game-menu-btn" data-menu-id="${escapeHtml(ch.id)}">${ICONS.dots}</button>
+              </div>
+              <div class="game-card-body">
+                <div class="game-card-title" style="font-size:${getDynamicFontSize(ch.name, 'card')};">${escapeHtml(ch.name)}</div>
+                <div class="game-card-meta">${qCount} ${isQuiz ? 'written question' : 'question'}${qCount === 1 ? '' : 's'}</div>
+              </div>
+              <div class="game-card-footer">
+                <span style="font-size:0.74rem;color:var(--text-muted);">${new Date(ch.updatedAt || ch.createdAt).toLocaleDateString()}</span>
+                <button type="button" class="btn btn-secondary btn-sm results-btn" data-results-id="${escapeHtml(ch.id)}">Results</button>
+              </div>
+            </div>
+          `;
         }).join('');
         mainContentArea.innerHTML = `<div class="challenges-grid ${menuClass}">${addHtml + cardsHtml}</div>`;
-        document.getElementById('createOrImportBtn').addEventListener('click', () => createMenuModal.classList.add('open'));
+        document.getElementById('createChoiceBtn').addEventListener('click', () => createChoiceModal.classList.add('open'));
         const gridEl = mainContentArea.querySelector('.challenges-grid');
 
         gridEl.querySelectorAll('.game-menu-btn').forEach(btn => btn.addEventListener('click', e => {
           e.stopPropagation();
           const id = btn.dataset.menuId;
+          const ch = challenges.find(c => c.id === id);
           const itemsHtml = `
             <button type="button" class="card-dropdown-item" data-act="edit" data-id="${escapeHtml(id)}">Edit</button>
             <button type="button" class="card-dropdown-item" data-act="rename" data-id="${escapeHtml(id)}">Rename</button>
-            <button type="button" class="card-dropdown-item" data-act="export" data-id="${escapeHtml(id)}">Export (.json)</button>
+            <button type="button" class="card-dropdown-item" data-act="export_json" data-id="${escapeHtml(id)}">Export (.json)</button>
+            <button type="button" class="card-dropdown-item" data-act="export_txt" data-id="${escapeHtml(id)}">Export (.txt)</button>
             <button type="button" class="card-dropdown-item" data-act="archive" data-id="${escapeHtml(id)}">Archive</button>
             <button type="button" class="card-dropdown-item" data-act="delete" data-id="${escapeHtml(id)}" style="color:#ef4444;">Delete</button>
           `;
           openFloatingCardMenu(btn, itemsHtml, async item => {
             const act = item.dataset.act;
-            if (act === 'edit') {
-              window.location.href = `/editor?id=${encodeURIComponent(id)}`;
-            } else if (act === 'rename') {
-              const ch = challenges.find(c => c.id === id);
-              if (ch) openRenameModal(ch);
-            } else if (act === 'export') {
-              const ch = challenges.find(c => c.id === id);
-              if (ch) exportChallengeFile(ch);
-            } else {
-              const res = await fetch(`/api/challenges/${encodeURIComponent(id)}/${act}`, { method: 'POST', headers: authHeaders() });
-              if (!res.ok) { showToast((await res.json()).error || 'Error', true); return; }
+            if (act === 'edit') window.location.href = `/editor?id=${encodeURIComponent(id)}`;
+            else if (act === 'rename') openRenameModal(ch);
+            else if (act === 'export_json') exportChallengeFile(ch, 'json');
+            else if (act === 'export_txt') exportChallengeFile(ch, 'txt');
+            else {
+              await fetch(`/api/challenges/${encodeURIComponent(id)}/${act}`, { method: 'POST', headers: authHeaders() });
               showToast(act === 'archive' ? 'Moved to Archived' : 'Moved to Deleted');
               await Promise.all([loadChallenges(), loadArchived(), loadDeleted()]);
               renderActiveTab(false);
@@ -733,9 +786,7 @@
           selectedChallenge = ch; isPublicStart = false; modalGameTitle.textContent = ch.name;
           document.querySelectorAll('#modalVisSelector .vis-pill').forEach(p => p.classList.toggle('active', p.dataset.pub === '0'));
           syncModalGroupUI();
-          const busy = liveSummary && liveSummary.challengeId !== ch.id;
-          liveConflictNote.style.display = busy ? 'block' : 'none'; liveConflictNote.textContent = busy ? `"${liveSummary.challengeName}" is currently Live.` : '';
-          modalStartBtn.disabled = Boolean(busy); actionModal.classList.add('open');
+          actionModal.classList.add('open');
         }));
         return;
       }
@@ -747,28 +798,42 @@
           mainContentArea.innerHTML = `<div class="panel-card"><div class="empty-state">No archived challenges.</div></div>`;
           return;
         }
-        mainContentArea.innerHTML = `<div class="challenges-grid ${menuClass}">${archived.map(ch => {
-          const qCount = Array.isArray(ch.questions) ? ch.questions.length : 0;
-          return `<div class="game-card" style="cursor:default;"><div class="game-card-top"><div class="game-badges"><span class="badge">Archived</span></div><button type="button" class="game-menu-btn" data-menu-id="${escapeHtml(ch.id)}">${ICONS.dots}</button></div><div class="game-card-body"><div class="game-card-title" style="font-size:${getDynamicFontSize(ch.name, 'card')};">${escapeHtml(ch.name)}</div><div class="game-card-meta">${qCount} question${qCount === 1 ? '' : 's'}</div></div><div class="game-card-footer"><span style="font-size:0.74rem;color:var(--text-muted);">${new Date(ch.archivedAt || Date.now()).toLocaleDateString()}</span></div></div>`;
-        }).join('')}</div>`;
+        mainContentArea.innerHTML = `<div class="challenges-grid ${menuClass}">${archived.map(ch => `
+          <div class="game-card" style="cursor:default;">
+            <div class="game-card-top">
+              <div class="game-badges"><span class="badge">Archived</span><span class="badge">${ch.challengeType === 'quiz' ? 'Quiz' : 'MCQ'}</span></div>
+              <button type="button" class="game-menu-btn" data-menu-id="${escapeHtml(ch.id)}">${ICONS.dots}</button>
+            </div>
+            <div class="game-card-body">
+              <div class="game-card-title" style="font-size:${getDynamicFontSize(ch.name, 'card')};">${escapeHtml(ch.name)}</div>
+              <div class="game-card-meta">${(ch.questions || []).length} questions</div>
+            </div>
+            <div class="game-card-footer">
+              <span style="font-size:0.74rem;color:var(--text-muted);">${new Date(ch.archivedAt || Date.now()).toLocaleDateString()}</span>
+            </div>
+          </div>
+        `).join('')}</div>`;
         const gridEl = mainContentArea.querySelector('.challenges-grid');
         gridEl.querySelectorAll('.game-menu-btn').forEach(btn => btn.addEventListener('click', e => {
           e.stopPropagation();
           const id = btn.dataset.menuId;
+          const ch = archived.find(c => c.id === id);
           const itemsHtml = `
             <button type="button" class="card-dropdown-item" data-act="restore" data-id="${escapeHtml(id)}">Move out of Archived</button>
             <button type="button" class="card-dropdown-item" data-act="rename" data-id="${escapeHtml(id)}">Rename</button>
-            <button type="button" class="card-dropdown-item" data-act="export" data-id="${escapeHtml(id)}">Export (.json)</button>
+            <button type="button" class="card-dropdown-item" data-act="export_json" data-id="${escapeHtml(id)}">Export (.json)</button>
             <button type="button" class="card-dropdown-item" data-act="delete" data-id="${escapeHtml(id)}" style="color:#ef4444;">Delete</button>
           `;
           openFloatingCardMenu(btn, itemsHtml, async item => {
             const act = item.dataset.act;
-            if (act === 'rename') { const ch = archived.find(c => c.id === id); if (ch) openRenameModal(ch); return; }
-            if (act === 'export') { const ch = archived.find(c => c.id === id); if (ch) exportChallengeFile(ch); return; }
-            await fetch(`/api/archived/${encodeURIComponent(id)}/${act}`, { method: 'POST', headers: authHeaders() });
-            showToast(act === 'restore' ? 'Restored to Challenges' : 'Moved to Deleted');
-            await Promise.all([loadChallenges(), loadArchived(), loadDeleted()]);
-            renderActiveTab(false);
+            if (act === 'rename') openRenameModal(ch);
+            else if (act === 'export_json') exportChallengeFile(ch, 'json');
+            else {
+              await fetch(`/api/archived/${encodeURIComponent(id)}/${act}`, { method: 'POST', headers: authHeaders() });
+              showToast(act === 'restore' ? 'Restored' : 'Moved to Deleted');
+              await Promise.all([loadChallenges(), loadArchived(), loadDeleted()]);
+              renderActiveTab(false);
+            }
           });
         }));
         return;
@@ -782,75 +847,43 @@
           mainContentArea.innerHTML = `<div class="panel-card"><div class="empty-state">Trash is empty.</div></div>`;
           return;
         }
-        mainContentArea.innerHTML = `<div class="challenges-grid ${menuClass}">${deleted.map(ch => {
-          const qCount = Array.isArray(ch.questions) ? ch.questions.length : 0;
-          return `<div class="game-card" style="cursor:default;"><div class="game-card-top"><div class="game-badges"><span class="badge">${daysLeftLabel(ch.deletedAt)}</span></div><button type="button" class="game-menu-btn" data-menu-id="${escapeHtml(ch.id)}">${ICONS.dots}</button></div><div class="game-card-body"><div class="game-card-title" style="font-size:${getDynamicFontSize(ch.name, 'card')};">${escapeHtml(ch.name)}</div><div class="game-card-meta">${qCount} question${qCount === 1 ? '' : 's'}</div></div><div class="game-card-footer"><span style="font-size:0.74rem;color:var(--text-muted);">Deleted ${new Date(ch.deletedAt || Date.now()).toLocaleDateString()}</span></div></div>`;
-        }).join('')}</div>`;
-        const gridEl = mainContentArea.querySelector('.challenges-grid');
-        gridEl.querySelectorAll('.game-menu-btn').forEach(btn => btn.addEventListener('click', e => {
-          e.stopPropagation();
-          const id = btn.dataset.menuId;
-          const itemsHtml = `
-            <button type="button" class="card-dropdown-item" data-act="restore" data-id="${escapeHtml(id)}">Restore</button>
-            <button type="button" class="card-dropdown-item" data-act="perm_delete" data-id="${escapeHtml(id)}" style="color:#ef4444;">Delete permanently</button>
-          `;
-          openFloatingCardMenu(btn, itemsHtml, async item => {
-            const act = item.dataset.act;
-            if (act === 'restore') {
-              await fetch(`/api/deleted/${encodeURIComponent(id)}/restore`, { method: 'POST', headers: authHeaders() });
-              showToast('Challenge restored');
-            } else {
-              await fetch(`/api/deleted/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders() });
-              showToast('Deleted permanently');
-            }
-            await Promise.all([loadChallenges(), loadDeleted()]);
-            renderActiveTab(false);
-          });
-        }));
+        mainContentArea.innerHTML = `<div class="challenges-grid ${menuClass}">${deleted.map(ch => `
+          <div class="game-card" style="cursor:default;">
+            <div class="game-card-top">
+              <div class="game-badges"><span class="badge">Deleted</span></div>
+              <button type="button" class="game-menu-btn" data-menu-id="${escapeHtml(ch.id)}">${ICONS.dots}</button>
+            </div>
+            <div class="game-card-body">
+              <div class="game-card-title">${escapeHtml(ch.name)}</div>
+            </div>
+          </div>
+        `).join('')}</div>`;
         return;
       }
 
       if (activeTab === 'leaderboard') {
-        sectionCountTitle.textContent = 'Class Leaderboard';
-        const prevLbGrp = lbGroupFilter.value;
-        if (rosterGroups.length > 0) {
-          lbGroupWrap.style.display = 'block';
-          lbGroupFilter.innerHTML = '<option value="all">All Students</option>' + rosterGroups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
-          lbGroupFilter.value = (prevLbGrp !== 'all' && rosterGroups.some(g => g.id === prevLbGrp)) ? prevLbGrp : 'all';
-          initCustomSelect(lbGroupFilter);
-        } else {
-          lbGroupWrap.style.display = 'none';
-          lbGroupFilter.innerHTML = '<option value="all">All Students</option>';
-          lbGroupFilter.value = 'all';
-        }
-        moveGlideIndicator(lbSortPills);
+        sectionCountTitle.textContent = lbType === 'quiz' ? 'Class Quizzes Leaderboard' : 'Class MCQ Leaderboard';
+        const filtered = [...rosterStudents].map((s, idx) => ({
+          ...s,
+          rank: idx + 1,
+          displayScore: lbType === 'quiz' ? `${s.quizMarks || 0} marks` : `${s.points || 0} pts`
+        }));
 
-        const g = rosterGroups.length > 0 ? rosterGroups.find(x => x.id === lbGroupFilter.value) : null;
-        const filtered = (g ? rosterStudents.filter(s => (g.studentIds || []).includes(s.studentId)) : [...rosterStudents])
-          .sort((a, b) => (b.points || 0) - (a.points || 0))
-          .map((s, idx) => ({ ...s, pointsRank: idx + 1 }));
-
-        const sorted = [...filtered];
-        if (lbSortMode === 'az') sorted.sort((a, b) => String(a.name).localeCompare(String(b.name)));
-        else if (lbSortMode === 'za') sorted.sort((a, b) => String(b.name).localeCompare(String(a.name)));
-
-        const emojis = { 1: String.fromCodePoint(0x1F947), 2: String.fromCodePoint(0x1F948), 3: String.fromCodePoint(0x1F949) };
-        const titleSuffix = g ? ` - ${g.name}` : '';
         mainContentArea.innerHTML = `
           <section class="panel-card">
             <div class="panel-title-row">
-              <h2 class="panel-title">${escapeHtml((currentTeacher && currentTeacher.name) || 'Class')} Leaderboard${escapeHtml(titleSuffix)}</h2>
-              <span class="badge">${sorted.length} Students</span>
+              <h2 class="panel-title">${lbType === 'quiz' ? 'Quizzes Standings' : 'MCQ Standings'}</h2>
+              <span class="badge">${filtered.length} Students</span>
             </div>
-            ${sorted.length === 0 ? '<div class="empty-state">No students on this leaderboard yet.</div>' : `
+            ${filtered.length === 0 ? '<div class="empty-state">No student scores recorded yet.</div>' : `
               <div class="leaderboard-list">
-                ${sorted.map(s => `
-                  <div class="lb-row rank-${s.pointsRank}" style="cursor:pointer;" data-sid="${escapeHtml(s.studentId)}">
+                ${filtered.map(s => `
+                  <div class="lb-row rank-${s.rank}" style="cursor:pointer;" data-sid="${escapeHtml(s.studentId)}">
                     <div class="lb-left">
-                      <span class="lb-rank">${emojis[s.pointsRank] || '#' + s.pointsRank}</span>
+                      <span class="lb-rank">#${s.rank}</span>
                       <span class="lb-name">${escapeHtml(s.name)}</span>
                     </div>
-                    <span class="lb-points">${s.points || 0} pts</span>
+                    <span class="lb-points">${s.displayScore}</span>
                   </div>
                 `).join('')}
               </div>
@@ -858,41 +891,26 @@
           </section>
         `;
         mainContentArea.querySelectorAll('.lb-row[data-sid]').forEach(row => {
-          row.addEventListener('click', () => {
-            window.location.href = `/history?studentId=${encodeURIComponent(row.dataset.sid)}`;
-          });
+          row.addEventListener('click', () => { window.location.href = `/history?studentId=${encodeURIComponent(row.dataset.sid)}`; });
         });
       }
     }
 
-    function switchTab(tab) {
-      if (activeTab === tab) return;
-      activeTab = tab;
-      history.replaceState(null, '', '/' + tab);
-      renderActiveTab(true);
-    }
-
-    mainNavPills.querySelectorAll('.nav-pill').forEach(btn => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
-    document.getElementById('brandHomeBtn').addEventListener('click', e => {
-      e.preventDefault();
-      switchTab('challenges');
-    });
-
-    lbSortPills.querySelectorAll('.nav-pill').forEach(btn => {
+    lbTypePills.querySelectorAll('.nav-pill').forEach(btn => {
       btn.addEventListener('click', () => {
-        lbSortMode = btn.dataset.sort;
-        lbSortPills.querySelectorAll('.nav-pill').forEach(x => x.classList.toggle('active', x === btn));
-        moveGlideIndicator(lbSortPills);
+        lbType = btn.dataset.type;
+        lbTypePills.querySelectorAll('.nav-pill').forEach(x => x.classList.toggle('active', x === btn));
+        moveGlideIndicator(lbTypePills);
         renderActiveTab(false);
       });
     });
-    lbGroupFilter.addEventListener('change', () => renderActiveTab(false));
 
-    window.addEventListener('resize', () => {
-      moveGlideIndicator(mainNavPills);
-      moveGlideIndicator(lbSortPills);
+    mainNavPills.querySelectorAll('.nav-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.dataset.tab;
+        history.replaceState(null, '', '/' + activeTab);
+        renderActiveTab(true);
+      });
     });
 
     document.querySelectorAll('#modalVisSelector .vis-pill').forEach(btn => btn.addEventListener('click', () => {
@@ -900,6 +918,7 @@
       document.querySelectorAll('#modalVisSelector .vis-pill').forEach(p => p.classList.toggle('active', p === btn));
       syncModalGroupUI();
     }));
+
     document.getElementById('modalCloseBtn').addEventListener('click', () => actionModal.classList.remove('open'));
     actionModal.addEventListener('click', e => { if (e.target === actionModal) actionModal.classList.remove('open'); });
     document.getElementById('modalModifyBtn').addEventListener('click', () => { if (selectedChallenge) window.location.href = `/editor?id=${encodeURIComponent(selectedChallenge.id)}`; });
@@ -913,17 +932,6 @@
     });
 
     sortSelect.addEventListener('change', () => { sortMode = sortSelect.value; localStorage.setItem('challengesSort', sortMode); renderActiveTab(false); });
-
-    deleteAllBtn.addEventListener('click', () => { if (deleted.length > 0) confirmDeleteAllModal.classList.add('open'); });
-    document.getElementById('cancelDelAllBtn').addEventListener('click', () => confirmDeleteAllModal.classList.remove('open'));
-    confirmDeleteAllModal.addEventListener('click', e => { if (e.target === confirmDeleteAllModal) confirmDeleteAllModal.classList.remove('open'); });
-    document.getElementById('confirmDelAllBtn').addEventListener('click', async () => {
-      await fetch('/api/deleted', { method: 'DELETE', headers: authHeaders() });
-      confirmDeleteAllModal.classList.remove('open');
-      showToast('All deleted challenges removed permanently');
-      await loadDeleted();
-      renderActiveTab(false);
-    });
 
     async function loadChallenges() {
       const d = await (await fetch('/api/challenges', { headers: authHeaders() })).json();
@@ -950,7 +958,7 @@
     const sock = createSocketClient({
       onOpen() { sock.send('register_teacher', { token: localStorage.getItem('authToken') }); },
       onMessage(type, payload) {
-        if (type === 'live_status') { liveSummary = payload; renderLiveBanner(); if (activeTab === 'challenges') renderActiveTab(false); }
+        if (type === 'live_status') { liveSummary = payload; if (activeTab === 'challenges') renderActiveTab(false); }
         else if (type === 'challenges_updated') { challenges = payload.challenges || []; if (activeTab === 'challenges') renderActiveTab(false); }
         else if (type === 'roster_updated') { loadRoster(); }
         else if (type === 'notifications_updated' && notifCtrl) { notifCtrl.renderNotifications(payload); }

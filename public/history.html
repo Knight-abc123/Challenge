@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Student History</title>
+  <title>History</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=15" />
+  <link rel="stylesheet" href="/css/style.css?v=18" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -15,17 +15,33 @@
         <a id="historyHomeBtn" href="/challenges" class="icon-btn" aria-label="Home" title="Home">
           <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         </a>
-        <h1 class="top-title" id="historyTopTitle">Student History</h1>
+        <h1 class="top-title" id="historyTopTitle">History</h1>
       </div>
       <div class="top-actions">
         <a id="historySettingsBtn" href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
       </div>
     </div>
   </header>
 
   <main class="main-container">
+    <div class="sub-toolbar" style="margin-bottom:0.5rem;">
+      <nav id="historyTypePills" class="nav-pills nav-pills-full">
+        <button type="button" class="nav-pill active" data-type="all">All Challenges</button>
+        <button type="button" class="nav-pill" data-type="mcq">MCQ Challenges</button>
+        <button type="button" class="nav-pill" data-type="quiz">Full Quizzes</button>
+      </nav>
+    </div>
+
+    <div class="sub-toolbar" style="margin-bottom:1rem;justify-content:center;">
+      <div id="historyModePills" class="nav-pills" style="padding:0.2rem;">
+        <button type="button" class="nav-pill active" data-mode="all" style="font-size:0.78rem;padding:0.35rem 0.8rem;">All Sessions</button>
+        <button type="button" class="nav-pill" data-mode="live" style="font-size:0.78rem;padding:0.35rem 0.8rem;">Live Sessions</button>
+        <button type="button" class="nav-pill" data-mode="solo" style="font-size:0.78rem;padding:0.35rem 0.8rem;">Restarted Sessions (Solo)</button>
+      </div>
+    </div>
+
     <section id="historyStage" class="settings-stack">
       <div class="panel-card"><div class="empty-state">Loading history...</div></div>
     </section>
@@ -46,7 +62,7 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=15"></script>
+  <script src="/js/common.js?v=18"></script>
   <script>
     initDisplayControls();
 
@@ -55,22 +71,40 @@
     const targetSid = params.get('studentId') || (isStudentView ? (localStorage.getItem('studentId') || '') : '');
     const stage = document.getElementById('historyStage');
 
+    let currentTypeFilter = 'all'; // 'all', 'mcq', 'quiz'
+    let currentModeFilter = 'all'; // 'all', 'live', 'solo'
+
     document.getElementById('historyHomeBtn').href = isStudentView ? '/student' : '/challenges';
     document.getElementById('historySettingsBtn').href = isStudentView ? '/settings?role=student' : '/settings';
 
-    let floatingPrevMenu = null;
+    const historyTypePills = document.getElementById('historyTypePills');
+    const historyModePills = document.getElementById('historyModePills');
 
-    function destroyFloatingPrevMenu() {
-      if (floatingPrevMenu) {
-        floatingPrevMenu.remove();
-        floatingPrevMenu = null;
-      }
-    }
+    historyTypePills.querySelectorAll('.nav-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentTypeFilter = btn.dataset.type;
+        historyTypePills.querySelectorAll('.nav-pill').forEach(x => x.classList.toggle('active', x === btn));
+        moveGlideIndicator(historyTypePills);
+        loadHistory();
+      });
+    });
+
+    historyModePills.querySelectorAll('.nav-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentModeFilter = btn.dataset.mode;
+        historyModePills.querySelectorAll('.nav-pill').forEach(x => x.classList.toggle('active', x === btn));
+        moveGlideIndicator(historyModePills);
+        loadHistory();
+      });
+    });
 
     async function loadHistory() {
       const qs = new URLSearchParams();
       if (isStudentView) qs.set('role', 'student');
       if (targetSid) qs.set('studentId', targetSid);
+      qs.set('type', currentTypeFilter);
+      qs.set('mode', currentModeFilter);
+
       const localName = localStorage.getItem('studentName');
       if (isStudentView && localName) qs.set('studentName', localName);
 
@@ -88,142 +122,64 @@
     }
 
     function renderHistory(data) {
-      destroyFloatingPrevMenu();
-
-      const prevNames = Array.isArray(data.previousNames) ? data.previousNames : [];
       const historyList = Array.isArray(data.history) ? data.history : [];
       const isTeacherViewer = data.viewerRole === 'teacher';
-
       document.getElementById('historyTopTitle').textContent = isTeacherViewer ? `${data.studentName}'s History` : 'My History';
 
+      const prevNames = Array.isArray(data.previousNames) ? data.previousNames : [];
       const headerCard = `
         <section class="panel-card">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
-            <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.65rem;">
+            <div>
               <h2 style="margin:0;font-size:1.3rem;">${escapeHtml(data.studentName)}</h2>
-              <button id="prevNamesBtn" type="button" class="btn btn-secondary btn-sm">Previous Names (${prevNames.length})</button>
-              ${data.isBlocked ? '<span class="badge" style="color:#ef4444;border-color:rgba(239,68,68,0.4);">Blocked</span>' : ''}
+              ${prevNames.length > 0 ? `<span style="font-size:0.76rem;color:var(--text-muted);">Former names: ${escapeHtml(prevNames.map(x => x.name).join(', '))}</span>` : ''}
             </div>
-            <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
-              <span class="badge" style="font-size:0.84rem;padding:0.4rem 0.9rem;">${data.totalPoints || 0} Total Points</span>
-              ${isTeacherViewer ? `
-                <button id="toggleBlockBtn" type="button" class="btn btn-secondary btn-sm" style="color:${data.isBlocked ? '#16a34a' : '#ef4444'};">
-                  ${data.isBlocked ? 'Unblock Student' : 'Block Student'}
-                </button>
-              ` : ''}
+            <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
+              <span class="badge" style="font-size:0.82rem;padding:0.4rem 0.8rem;">${data.totalPoints || 0} MCQ Points</span>
+              <span class="badge badge-quiz" style="font-size:0.82rem;padding:0.4rem 0.8rem;">${data.totalQuizMarks || 0} Quiz Marks</span>
             </div>
           </div>
         </section>
       `;
 
       const listHtml = historyList.length === 0
-        ? '<section class="panel-card"><div class="empty-state">No completed challenges yet.</div></section>'
-        : historyList.map(h => `
-          <section class="panel-card">
-            <div class="panel-title-row" style="margin-bottom:0.5rem;">
-              <div>
-                <h3 style="margin:0;font-size:1.05rem;">${escapeHtml(h.challengeName)}</h3>
-                <span style="font-size:0.78rem;color:var(--text-muted);">
-                  Teacher: <strong>${escapeHtml(h.teacherName || 'Teacher')}</strong> &bull; ${new Date(h.finishedAt).toLocaleString()}
-                </span>
-              </div>
-              <div style="text-align:right;">
-                ${h.disconnected
-                  ? '<span class="status-disconnected">Disconnected</span>'
-                  : `<span class="badge" style="font-size:0.84rem;">Rank #${h.rank}/${h.totalParticipants} &bull; ${h.points} pts</span>`}
-              </div>
-            </div>
-            <div style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:0.65rem;">
-              Correct Answers: <strong>${h.correctCount} / ${h.totalQuestions}</strong>
-            </div>
-            ${Array.isArray(h.wrongQuestions) && h.wrongQuestions.length > 0 ? `
-              <details style="margin-top:0.5rem;">
-                <summary style="cursor:pointer;font-size:0.84rem;font-weight:700;color:var(--text-secondary);">Review Missed Questions (${h.wrongQuestions.length})</summary>
-                <div style="display:flex;flex-direction:column;gap:0.5rem;margin-top:0.65rem;">
-                  ${h.wrongQuestions.map(wq => `
-                    <div style="padding:0.65rem 0.75rem;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);font-size:0.84rem;">
-                      <div style="font-weight:700;margin-bottom:0.25rem;">Q${wq.questionNumber}: ${escapeHtml(wq.questionText)}</div>
-                      <div style="color:#ef4444;">Chosen: ${escapeHtml(wq.chosen)}</div>
-                      <div style="color:#16a34a;">Correct: ${escapeHtml(wq.correct)}</div>
-                    </div>
-                  `).join('')}
+        ? '<section class="panel-card"><div class="empty-state">No completed sessions matching this filter.</div></section>'
+        : historyList.map(h => {
+          const isQuiz = h.challengeType === 'quiz';
+          const isSolo = h.sessionMode === 'solo';
+          const unit = isQuiz ? 'marks' : 'pts';
+          return `
+            <section class="panel-card">
+              <div class="panel-title-row" style="margin-bottom:0.5rem;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.2rem;">
+                    <span class="badge ${isQuiz ? 'badge-quiz' : ''}">${isQuiz ? 'Quiz' : 'MCQ'}</span>
+                    <span class="badge">${isSolo ? 'Solo Practice' : 'Live Session'}</span>
+                  </div>
+                  <h3 style="margin:0;font-size:1.05rem;">${escapeHtml(h.challengeName)}</h3>
+                  <span style="font-size:0.78rem;color:var(--text-muted);">
+                    Teacher: <strong>${escapeHtml(h.teacherName || 'Teacher')}</strong> &bull; ${new Date(h.finishedAt).toLocaleString()}
+                  </span>
                 </div>
-              </details>
-            ` : '<div style="font-size:0.82rem;color:#16a34a;font-weight:600;">Perfect round &mdash; no missed questions!</div>'}
-          </section>
-        `).join('');
+                <div style="text-align:right;">
+                  <span class="badge" style="font-size:0.85rem;font-weight:800;">${h.points} ${unit}</span>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:0.75rem;padding-top:0.5rem;border-top:1px solid var(--border);flex-wrap:wrap;gap:0.6rem;">
+                <span style="font-size:0.82rem;color:var(--text-secondary);">
+                  ${isQuiz ? `Evaluated ${h.correctCount}/${h.totalQuestions} questions` : `Correct: ${h.correctCount}/${h.totalQuestions}`}
+                </span>
+                ${isStudentView ? `
+                  <a href="/student?solo=${encodeURIComponent(h.challengeId)}" class="btn btn-secondary btn-sm" style="font-weight:700;">
+                    Restart Challenge (Solo Practice)
+                  </a>
+                ` : ''}
+              </div>
+            </section>
+          `;
+        }).join('');
 
       stage.innerHTML = headerCard + listHtml;
-
-      const prevBtn = document.getElementById('prevNamesBtn');
-      if (prevBtn) {
-        floatingPrevMenu = document.createElement('div');
-        floatingPrevMenu.id = 'prevNamesDropdown';
-        floatingPrevMenu.className = 'custom-select-menu';
-        floatingPrevMenu.style.minWidth = '14.5rem';
-        floatingPrevMenu.style.maxWidth = '19.5rem';
-        floatingPrevMenu.innerHTML = `
-          <div style="padding:0.4rem 0.65rem;font-size:0.75rem;font-weight:700;color:var(--text-muted);border-bottom:1px solid var(--border);margin-bottom:0.25rem;">Former Display Names</div>
-          ${prevNames.length === 0
-            ? '<div style="padding:0.75rem 0.65rem;font-size:0.82rem;color:var(--text-muted);text-align:center;">No previous names</div>'
-            : prevNames.map(n => `
-              <div style="padding:0.45rem 0.65rem;border-radius:0.5rem;display:flex;flex-direction:column;gap:0.15rem;">
-                <strong style="font-size:0.86rem;">${escapeHtml(n.name)}</strong>
-                <span style="font-size:0.7rem;color:var(--text-muted);">${new Date(n.changedAt).toLocaleString()}</span>
-              </div>
-            `).join('')}
-        `;
-        document.body.appendChild(floatingPrevMenu);
-
-        const positionMenu = () => {
-          const r = prevBtn.getBoundingClientRect();
-          const estH = Math.min(260, floatingPrevMenu.scrollHeight || 160);
-          const spaceBelow = window.innerHeight - r.bottom - 12;
-          if (spaceBelow < estH && r.top > estH + 12) {
-            floatingPrevMenu.style.top = (r.top - estH - 6) + 'px';
-            floatingPrevMenu.style.transformOrigin = 'bottom left';
-          } else {
-            floatingPrevMenu.style.top = (r.bottom + 6) + 'px';
-            floatingPrevMenu.style.transformOrigin = 'top left';
-          }
-          floatingPrevMenu.style.left = Math.max(12, Math.min(r.left, window.innerWidth - 250)) + 'px';
-        };
-
-        prevBtn.addEventListener('click', e => {
-          e.stopPropagation();
-          const opening = !floatingPrevMenu.classList.contains('open');
-          if (opening) positionMenu();
-          floatingPrevMenu.classList.toggle('open', opening);
-        });
-
-        document.addEventListener('click', e => {
-          if (floatingPrevMenu && !floatingPrevMenu.contains(e.target) && e.target !== prevBtn) {
-            floatingPrevMenu.classList.remove('open');
-          }
-        });
-        window.addEventListener('resize', () => {
-          if (floatingPrevMenu && floatingPrevMenu.classList.contains('open')) positionMenu();
-        });
-        window.addEventListener('scroll', () => {
-          if (floatingPrevMenu && floatingPrevMenu.classList.contains('open')) floatingPrevMenu.classList.remove('open');
-        }, { passive: true });
-      }
-
-      const blkBtn = document.getElementById('toggleBlockBtn');
-      if (blkBtn) {
-        blkBtn.addEventListener('click', async () => {
-          const method = data.isBlocked ? 'DELETE' : 'POST';
-          const res = await fetch(`/api/teacher/block/${encodeURIComponent(data.studentId)}`, {
-            method,
-            headers: authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ name: data.studentName })
-          });
-          if (res.ok) {
-            showToast(data.isBlocked ? 'Student unblocked' : 'Student blocked');
-            loadHistory();
-          }
-        });
-      }
     }
 
     loadHistory();
