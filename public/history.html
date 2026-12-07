@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>History</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=25" />
+  <link rel="stylesheet" href="/css/style.css?v=26" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -50,11 +50,11 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.0.0</span>
-        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <span>v1.12</span>
+        <a class="footer-link" href="/privacy">Privacy Policy</a>
+        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
-      <span class="footer-credit">Made by Knight (Eques)</span>
       <div class="footer-controls">
         <button id="scaleMinusBtn" class="ctrl-btn">-</button>
         <button id="scalePlusBtn" class="ctrl-btn">+</button>
@@ -62,13 +62,13 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=25"></script>
+  <script src="/js/common.js?v=26"></script>
   <script>
     initDisplayControls();
 
     const params = new URLSearchParams(location.search);
     const isStudentView = params.get('role') === 'student';
-    const targetSid = params.get('studentId') || (isStudentView ? (localStorage.getItem('studentId') || '') : '');
+    let targetSid = params.get('studentId') || (isStudentView ? (localStorage.getItem('studentId') || '') : '');
     const stage = document.getElementById('historyStage');
 
     let currentTypeFilter = 'all';
@@ -114,6 +114,13 @@
     }
 
     async function loadHistory() {
+      if (isStudentView && !params.get('studentId')) {
+        const auth = await fetchAuthState();
+        if (auth && auth.user && auth.user.primaryStudentId) {
+          targetSid = auth.user.primaryStudentId;
+        }
+      }
+
       const qs = new URLSearchParams();
       if (isStudentView) qs.set('role', 'student');
       if (targetSid) qs.set('studentId', targetSid);
@@ -147,7 +154,7 @@
         <section class="panel-card">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
             <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.65rem;">
-              <h2 style="margin:0;font-size:1.3rem;color:#ffffff !important;">${escapeHtml(data.studentName)}</h2>
+              <h2 style="margin:0;font-size:1.3rem;color:var(--text);">${escapeHtml(data.studentName)}</h2>
               <button id="prevNamesBtn" type="button" class="btn btn-secondary btn-sm">Previous Names (${prevNames.length})</button>
               ${data.isBlocked ? '<span class="badge" style="color:#ef4444;border-color:rgba(239,68,68,0.4);">Blocked</span>' : ''}
             </div>
@@ -285,7 +292,7 @@
             ? '<div style="padding:0.75rem 0.65rem;font-size:0.82rem;color:var(--text-muted);text-align:center;">No previous names</div>'
             : prevNames.map(n => `
               <div style="padding:0.45rem 0.65rem;border-radius:0.5rem;display:flex;flex-direction:column;gap:0.15rem;">
-                <strong style="font-size:0.86rem;color:#ffffff !important;">${escapeHtml(n.name)}</strong>
+                <strong style="font-size:0.86rem;color:var(--text);">${escapeHtml(n.name)}</strong>
                 <span style="font-size:0.7rem;color:var(--text-muted);">${new Date(n.changedAt).toLocaleString()}</span>
               </div>
             `).join('')}

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Results</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="stylesheet" href="/css/style.css?v=26" />
 </head>
@@ -45,11 +45,11 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.0.0</span>
-        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <span>v1.12</span>
+        <a class="footer-link" href="/privacy">Privacy Policy</a>
+        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
-      <span class="footer-credit">Made by Knight (Eques)</span>
       <div class="footer-controls">
         <button id="scaleMinusBtn" class="ctrl-btn">-</button>
         <button id="scalePlusBtn" class="ctrl-btn">+</button>
@@ -64,7 +64,7 @@
 
     const params = new URLSearchParams(location.search);
     const challengeId = params.get('id');
-    const studentIdParam = params.get('studentId') || localStorage.getItem('studentId');
+    let studentIdParam = params.get('studentId') || localStorage.getItem('studentId');
     const homeNavLink = document.getElementById('homeNavLink');
     const settingsNavLink = document.getElementById('settingsNavLink');
     const resultsCard = document.getElementById('resultsCard');
@@ -77,6 +77,9 @@
     async function init() {
       const auth = await fetchAuthState();
       currentUser = auth.user;
+      if (!params.get('studentId') && currentUser && currentUser.role === 'student' && currentUser.primaryStudentId) {
+        studentIdParam = currentUser.primaryStudentId;
+      }
       const isTeacher = Boolean(currentUser && currentUser.role === 'teacher');
 
       if (!isTeacher) {
@@ -135,7 +138,7 @@
               return `
                 <div class="roster-item quiz-list-item" data-cid="${escapeHtml(q.challengeId)}" style="cursor:pointer;padding:0.9rem 1.1rem;">
                   <div>
-                    <strong style="font-size:1.02rem;display:block;color:#ffffff !important;">${escapeHtml(q.challengeName)}</strong>
+                    <strong style="font-size:1.02rem;display:block;color:var(--text);">${escapeHtml(q.challengeName)}</strong>
                     <span style="font-size:0.76rem;color:var(--text-muted);">
                       Teacher: ${escapeHtml(q.teacherName || 'Teacher')} &bull; ${new Date(q.finishedAt).toLocaleString()}
                     </span>
@@ -281,7 +284,7 @@
                 ${participants.map(p => `
                   <button type="button" class="roster-item select-corr-student ${p.id === (selectedP && selectedP.id) ? 'active' : ''}" data-sid="${escapeHtml(p.id)}" style="cursor:pointer;width:100%;text-align:left;${p.id === (selectedP && selectedP.id) ? 'border-color:var(--text);background:var(--surface);' : ''}">
                     <div style="min-width:0;">
-                      <strong style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff !important;">${escapeHtml(p.name)}</strong>
+                      <strong style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);">${escapeHtml(p.name)}</strong>
                       <span style="font-size:0.74rem;color:${p.corrected ? 'var(--live-green)' : 'var(--text-muted)'};">
                         ${p.corrected ? `Marked: ${p.points} / ${p.totalMarks || resultData.totalMarks}` : 'Not corrected'}
                       </span>
@@ -295,7 +298,7 @@
               ${!selectedP ? '<div class="empty-state">No student selected.</div>' : `
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.6rem;">
                   <div>
-                    <h3 style="margin:0;color:#ffffff !important;">Marking: ${escapeHtml(selectedP.name)}</h3>
+                    <h3 style="margin:0;color:var(--text);">Marking: ${escapeHtml(selectedP.name)}</h3>
                     <span id="liveGradeBadge" class="badge badge-quiz" style="font-size:0.92rem;font-weight:800;margin-top:0.25rem;">
                       ${selectedP.corrected ? `${selectedP.points} / ${selectedP.totalMarks || resultData.totalMarks}` : '0 / ' + (selectedP.totalMarks || resultData.totalMarks)}
                     </span>
@@ -431,7 +434,7 @@
           ${participants.map((p, idx) => `
             <div class="results-row participant-result-row" data-idx="${idx}">
               <div style="font-weight:800;">${emojis[p.rank] ? `${emojis[p.rank]} #${p.rank}` : `#${p.rank}`}</div>
-              <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff !important;">${escapeHtml(p.name)}</div>
+              <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);">${escapeHtml(p.name)}</div>
               <div style="color:var(--text-secondary);font-weight:600;">${p.correctCount} / ${p.totalQuestions}</div>
               <div style="text-align:right;font-weight:800;font-variant-numeric:tabular-nums;">${p.points} pts</div>
             </div>

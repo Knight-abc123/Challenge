@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Challenges</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=25" />
+  <link rel="stylesheet" href="/css/style.css?v=26" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -140,11 +140,11 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.0.0</span>
-        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <span>v1.12</span>
+        <a class="footer-link" href="/privacy">Privacy Policy</a>
+        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
-      <span class="footer-credit">Made by Knight (Eques)</span>
       <div class="footer-controls">
         <button id="scaleMinusBtn" class="ctrl-btn">-</button>
         <button id="scalePlusBtn" class="ctrl-btn">+</button>
@@ -246,7 +246,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=25"></script>
+  <script src="/js/common.js?v=26"></script>
   <script>
     const pathPart = location.pathname.replace(/\/+$/, '').slice(1);
     const urlTab = new URLSearchParams(location.search).get('tab');
@@ -635,7 +635,7 @@
         return `
           <div class="roster-item" data-sid="${escapeHtml(s.studentId)}" style="cursor:pointer;" title="View student history">
             <div style="min-width:0;">
-              <div style="font-weight:700;font-size:0.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff !important;">${escapeHtml(s.name)}</div>
+              <div style="font-weight:700;font-size:0.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);">${escapeHtml(s.name)}</div>
               <div style="font-size:0.76rem;color:${isBlk ? '#ef4444' : 'var(--text-muted)'};">${isBlk ? 'Blocked' : scoreDisplay} &bull; Tap for history</div>
             </div>
             <button type="button" class="btn btn-secondary btn-sm ${isBlk ? 'unblock-st-btn' : 'remove-st-btn'}" data-sid="${escapeHtml(s.studentId)}">${isBlk ? 'Unblock' : 'Remove'}</button>
@@ -677,7 +677,7 @@
       const checkedSet = new Set(existingGroup ? existingGroup.studentIds : []);
       document.getElementById('groupStudentsChecklist').innerHTML = rosterStudents.length === 0
         ? '<div style="color:var(--text-muted);font-size:0.86rem;">No students registered with you yet.</div>'
-        : rosterStudents.map(s => `<label style="display:flex;align-items:center;gap:0.65rem;padding:0.5rem 0.65rem;border-radius:0.65rem;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;"><input type="checkbox" class="grp-st-chk" value="${escapeHtml(s.studentId)}" ${checkedSet.has(s.studentId) ? 'checked' : ''} /><span style="font-weight:600;font-size:0.88rem;color:#ffffff !important;">${escapeHtml(s.name)}</span></label>`).join('');
+        : rosterStudents.map(s => `<label style="display:flex;align-items:center;gap:0.65rem;padding:0.5rem 0.65rem;border-radius:0.65rem;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;"><input type="checkbox" class="grp-st-chk" value="${escapeHtml(s.studentId)}" ${checkedSet.has(s.studentId) ? 'checked' : ''} /><span style="font-weight:600;font-size:0.88rem;color:var(--text);">${escapeHtml(s.name)}</span></label>`).join('');
       renderExistingGroupsInModal();
       groupModal.classList.add('open');
     }

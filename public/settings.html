@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Settings</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=25" />
+  <link rel="stylesheet" href="/css/style.css?v=26" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -34,11 +34,11 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.0.0</span>
-        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <span>v1.12</span>
+        <a class="footer-link" href="/privacy">Privacy Policy</a>
+        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
-      <span class="footer-credit">Made by Knight (Eques)</span>
       <div class="footer-controls">
         <button id="scaleMinusBtn" class="ctrl-btn">-</button>
         <button id="scalePlusBtn" class="ctrl-btn">+</button>
@@ -59,7 +59,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=25"></script>
+  <script src="/js/common.js?v=26"></script>
   <script>
     initDisplayControls();
     const params = new URLSearchParams(location.search);
@@ -100,7 +100,7 @@
               <h2 class="panel-title">Account</h2>
               <span class="badge">${currentUser.verified ? 'Verified Account &#10003;' : 'Unverified'}</span>
             </div>
-            <p style="margin:0 0 0.4rem;font-size:1.05rem;"><strong style="color:#ffffff !important;">${escapeHtml(currentUser.name)}</strong></p>
+            <p style="margin:0 0 0.4rem;font-size:1.05rem;"><strong style="color:var(--text);">${escapeHtml(currentUser.name)}</strong></p>
             <p style="margin:0 0 0.65rem;font-size:0.86rem;color:var(--text-secondary);">${escapeHtml(currentUser.email)} &bull; ${escapeHtml(currentUser.provider || 'email')}</p>
             ${currentUser.teacherCode ? `
               <div style="margin:0.65rem 0 0.9rem;">
@@ -129,7 +129,7 @@
               <span class="badge">Sync Points</span>
             </div>
             <p style="margin:0 0 1rem;font-size:0.84rem;color:var(--text-secondary);">
-              Sign up or log in to sync your MCQ points, quiz marks, and teacher team connections across devices.
+              Sign up or log in to sync your MCQ points, quiz marks, preferences, and teacher team connections across devices.
             </p>
             <div id="stAccError" class="error-msg-box" style="display:none;"></div>
             <div id="stAccFormBody">
@@ -206,6 +206,38 @@
       `;
     }
 
+    function renderAccessibilityCard() {
+      const contrast = getContrastPref();
+      const scalePct = Math.round(getDisplayScale() * 100);
+      return `
+        <section class="panel-card">
+          <div class="panel-title-row">
+            <div>
+              <h2 class="panel-title">Accessibility</h2>
+              <span style="font-size:0.78rem;color:var(--text-secondary);">Adjust contrast themes and text/display scaling.</span>
+            </div>
+          </div>
+          <label class="field-label">Contrast Theme</label>
+          <div class="segmented-pills" id="contrastPrefPills" style="margin-bottom:1rem;">
+            <button type="button" class="nav-pill ${contrast === 'standard' ? 'active' : ''}" data-contrast-pref="standard">Standard</button>
+            <button type="button" class="nav-pill ${contrast === 'high' ? 'active' : ''}" data-contrast-pref="high">High Contrast</button>
+            <button type="button" class="nav-pill ${contrast === 'soft' ? 'active' : ''}" data-contrast-pref="soft">Soft Contrast</button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;padding-top:0.75rem;border-top:1px solid var(--border);">
+            <div>
+              <strong style="font-size:0.9rem;display:block;">Display Size</strong>
+              <span style="font-size:0.78rem;color:var(--text-secondary);">Scale text and interface elements (70% &ndash; 150%)</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+              <button id="accScaleMinusBtn" type="button" class="ctrl-btn" aria-label="Decrease display size">-</button>
+              <span id="accScaleValue" class="badge" style="min-width:3.4rem;justify-content:center;font-weight:800;font-variant-numeric:tabular-nums;">${scalePct}%</span>
+              <button id="accScalePlusBtn" type="button" class="ctrl-btn" aria-label="Increase display size">+</button>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
     function renderNotificationsToggleCard() {
       const inAppOn = localStorage.getItem('inAppNotifsOff') !== '1';
       const webPushOn = inAppOn && localStorage.getItem('webPushNotifsOff') !== '1';
@@ -267,10 +299,12 @@
         </section>
         ${isStudentMode ? renderMascotToggleCard() : ''}
         ${renderThemeCard()}
+        ${renderAccessibilityCard()}
         ${renderNotificationsToggleCard()}
       `;
 
       initPasswordToggles(stage);
+      applyDisplayScale(getDisplayScale(), false);
 
       const copyBtn = document.getElementById('copyTeacherCodeBtn');
       if (copyBtn) {
@@ -350,7 +384,7 @@
           const emailVal = document.getElementById('stAccEmail').value.trim();
           const body = accMode === 'signup'
             ? { name: document.getElementById('stAccName').value.trim(), email: emailVal, password: document.getElementById('stAccPass').value, role: 'student', studentId: getOrCreateStudentId() }
-            : { email: emailVal, password: document.getElementById('stAccPass').value, role: 'student' };
+            : { email: emailVal, password: document.getElementById('stAccPass').value, role: 'student', studentId: getOrCreateStudentId() };
           const res = await fetch(accMode === 'signup' ? '/api/auth/signup' : '/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -369,6 +403,7 @@
           if (d.token) localStorage.setItem('authToken', d.token);
           localStorage.setItem('studentAuthMode', 'account');
           if (d.user && d.user.name) localStorage.setItem('studentName', d.user.name);
+          if (d.user && d.user.primaryStudentId) localStorage.setItem('studentId', d.user.primaryStudentId);
           window.location.replace('/student');
         });
       }
@@ -376,7 +411,9 @@
       const tMascot = document.getElementById('toggleMascot');
       if (tMascot) {
         tMascot.addEventListener('change', () => {
-          localStorage.setItem('hideMascot', tMascot.checked ? '0' : '1');
+          const hide = !tMascot.checked;
+          localStorage.setItem('hideMascot', hide ? '1' : '0');
+          syncPreferencesToServer({ hideMascot: hide });
           showToast(tMascot.checked ? 'NOOR-O Companion enabled!' : 'NOOR-O Companion hidden');
         });
       }
@@ -391,6 +428,22 @@
         }));
       }
 
+      const cPills = document.getElementById('contrastPrefPills');
+      if (cPills) {
+        setTimeout(() => moveGlideIndicator(cPills), 30);
+        cPills.querySelectorAll('.nav-pill').forEach(btn => btn.addEventListener('click', () => {
+          setContrastPref(btn.dataset.contrastPref);
+          cPills.querySelectorAll('.nav-pill').forEach(x => x.classList.toggle('active', x === btn));
+          moveGlideIndicator(cPills);
+          showToast(`Contrast: ${btn.textContent}`);
+        }));
+      }
+
+      const accMinus = document.getElementById('accScaleMinusBtn');
+      const accPlus = document.getElementById('accScalePlusBtn');
+      if (accMinus) accMinus.addEventListener('click', () => window.adjustDisplayScale(-0.1));
+      if (accPlus) accPlus.addEventListener('click', () => window.adjustDisplayScale(0.1));
+
       const tInApp = document.getElementById('toggleInApp');
       const tWebPush = document.getElementById('toggleWebPush');
       const tWebPushWrap = document.getElementById('toggleWebPushWrap');
@@ -402,16 +455,20 @@
             localStorage.setItem('webPushNotifsOff', '1');
             if (tWebPush) { tWebPush.checked = false; tWebPush.disabled = true; }
             if (tWebPushWrap) tWebPushWrap.classList.add('disabled');
+            syncPreferencesToServer({ inAppNotifsOff: true, webPushNotifsOff: true });
           } else {
             if (tWebPush) tWebPush.disabled = false;
             if (tWebPushWrap) tWebPushWrap.classList.remove('disabled');
+            syncPreferencesToServer({ inAppNotifsOff: false });
           }
         });
       }
       if (tWebPush) {
         tWebPush.addEventListener('change', async () => {
-          localStorage.setItem('webPushNotifsOff', tWebPush.checked ? '0' : '1');
-          if (tWebPush.checked && 'Notification' in window && Notification.permission !== 'granted') {
+          const on = tWebPush.checked;
+          localStorage.setItem('webPushNotifsOff', on ? '0' : '1');
+          syncPreferencesToServer({ webPushNotifsOff: !on });
+          if (on && 'Notification' in window && Notification.permission !== 'granted') {
             await Notification.requestPermission();
           }
         });

@@ -1,4 +1,4 @@
-const APP_VERSION = 'v1.0.0';
+const APP_VERSION = 'v1.12';
 
 const systemDarkMQ = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -8,18 +8,42 @@ function resolveEffectiveTheme() {
   return systemDarkMQ.matches ? 'dark' : 'light';
 }
 
+function getThemePref() {
+  return localStorage.getItem('themePref') || 'auto';
+}
+
+function getContrastPref() {
+  const c = localStorage.getItem('contrastPref') || 'standard';
+  return ['standard', 'high', 'soft'].includes(c) ? c : 'standard';
+}
+
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', resolveEffectiveTheme());
+  document.documentElement.setAttribute('data-contrast', getContrastPref());
+}
+
+function syncPreferencesToServer(partial) {
+  if (!localStorage.getItem('authToken')) return;
+  window.__localPrefChanged = true;
+  fetch('/api/auth/preferences', {
+    method: 'PUT',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(partial)
+  }).catch(() => {});
 }
 
 function setThemePref(pref) {
   const valid = ['auto', 'light', 'dark'].includes(pref) ? pref : 'auto';
   localStorage.setItem('themePref', valid);
   applyTheme();
+  syncPreferencesToServer({ themePref: valid });
 }
 
-function getThemePref() {
-  return localStorage.getItem('themePref') || 'auto';
+function setContrastPref(pref) {
+  const valid = ['standard', 'high', 'soft'].includes(pref) ? pref : 'standard';
+  localStorage.setItem('contrastPref', valid);
+  applyTheme();
+  syncPreferencesToServer({ contrastPref: valid });
 }
 
 applyTheme();
@@ -133,10 +157,47 @@ function authHeaders(extra = {}) {
   return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
 }
 
+function applySyncedPreferences(prefs) {
+  if (!prefs || typeof prefs !== 'object' || window.__localPrefChanged) return;
+  let themeChanged = false;
+  if (prefs.themePref && ['auto', 'light', 'dark'].includes(prefs.themePref)) {
+    localStorage.setItem('themePref', prefs.themePref);
+    themeChanged = true;
+  }
+  if (prefs.contrastPref && ['standard', 'high', 'soft'].includes(prefs.contrastPref)) {
+    localStorage.setItem('contrastPref', prefs.contrastPref);
+    themeChanged = true;
+  }
+  if (themeChanged) applyTheme();
+  if (prefs.uiScale !== undefined) {
+    const s = parseFloat(prefs.uiScale);
+    if (!Number.isNaN(s) && s >= 0.7 && s <= 1.5) {
+      localStorage.setItem('uiScale', s);
+      applyDisplayScale(s, false);
+    }
+  }
+  if (prefs.hideMascot !== undefined) localStorage.setItem('hideMascot', prefs.hideMascot ? '1' : '0');
+  if (prefs.inAppNotifsOff !== undefined) localStorage.setItem('inAppNotifsOff', prefs.inAppNotifsOff ? '1' : '0');
+  if (prefs.webPushNotifsOff !== undefined) localStorage.setItem('webPushNotifsOff', prefs.webPushNotifsOff ? '1' : '0');
+  if (prefs.viewMode && ['grid', 'menu'].includes(prefs.viewMode)) {
+    localStorage.setItem('viewMode', prefs.viewMode);
+  }
+}
+
 async function fetchAuthState() {
   try {
-    const res = await fetch('/api/auth/me', { headers: authHeaders() });
-    return await res.json();
+    const sid = localStorage.getItem('studentId') || '';
+    const res = await fetch(`/api/auth/me?studentId=${encodeURIComponent(sid)}`, { headers: authHeaders() });
+    const data = await res.json();
+    if (data && data.user) {
+      if (data.user.role === 'student' && data.user.primaryStudentId) {
+        localStorage.setItem('studentId', data.user.primaryStudentId);
+        localStorage.setItem('studentName', data.user.name || '');
+        localStorage.setItem('studentAuthMode', 'account');
+      }
+      if (data.user.preferences) applySyncedPreferences(data.user.preferences);
+    }
+    return data;
   } catch {
     return { user: null };
   }
@@ -279,13 +340,35 @@ function initCustomSelect(selectEl, options = {}) {
   return sync;
 }
 
+function getDisplayScale() {
+  let s = parseFloat(localStorage.getItem('uiScale') || '1');
+  if (Number.isNaN(s) || s < 0.7 || s > 1.5) s = 1;
+  return s;
+}
+
 function applyDisplayScale(scale, notify = false) {
   document.documentElement.style.setProperty('--ui-scale', scale.toFixed(2));
   document.documentElement.setAttribute('data-high-scale', scale >= 1.25 ? '1' : '0');
+  const accVal = document.getElementById('accScaleValue');
+  if (accVal) accVal.textContent = `${Math.round(scale * 100)}%`;
+  const minusBtns = [document.getElementById('scaleMinusBtn'), document.getElementById('accScaleMinusBtn')];
+  const plusBtns = [document.getElementById('scalePlusBtn'), document.getElementById('accScalePlusBtn')];
+  minusBtns.forEach(b => { if (b) b.disabled = scale <= 0.7; });
+  plusBtns.forEach(b => { if (b) b.disabled = scale >= 1.5; });
   document.querySelectorAll('.nav-pills, .segmented-pills').forEach(el => moveGlideIndicator(el));
   document.querySelectorAll('.auth-tabs').forEach(el => moveGlideIndicator(el, '.auth-tab.active'));
   if (notify) showToast(`Display size: ${Math.round(scale * 100)}%`);
 }
+
+function adjustDisplayScale(delta) {
+  let scale = getDisplayScale();
+  scale = Math.max(0.7, Math.min(1.5, +(scale + delta).toFixed(2)));
+  localStorage.setItem('uiScale', scale);
+  applyDisplayScale(scale, true);
+  syncPreferencesToServer({ uiScale: scale });
+  return scale;
+}
+window.adjustDisplayScale = adjustDisplayScale;
 
 function isRunningAsApp() {
   try {
@@ -302,9 +385,7 @@ function isRunningAsApp() {
 }
 
 function initDisplayControls(onViewChange) {
-  let scale = parseFloat(localStorage.getItem('uiScale') || '1');
-  if (Number.isNaN(scale) || scale < 0.7 || scale > 1.5) scale = 1;
-  applyDisplayScale(scale, false);
+  applyDisplayScale(getDisplayScale(), false);
 
   const minusBtn = document.getElementById('scaleMinusBtn');
   const plusBtn = document.getElementById('scalePlusBtn');
@@ -314,32 +395,29 @@ function initDisplayControls(onViewChange) {
   if (minusBtn) {
     minusBtn.addEventListener('click', e => {
       e.preventDefault();
-      scale = Math.max(0.7, +(scale - 0.1).toFixed(2));
-      localStorage.setItem('uiScale', scale);
-      applyDisplayScale(scale, true);
+      adjustDisplayScale(-0.1);
     });
   }
   if (plusBtn) {
     plusBtn.addEventListener('click', e => {
       e.preventDefault();
-      scale = Math.min(1.5, +(scale + 0.1).toFixed(2));
-      localStorage.setItem('uiScale', scale);
-      applyDisplayScale(scale, true);
+      adjustDisplayScale(0.1);
     });
   }
 
   let viewMode = localStorage.getItem('viewMode') || 'grid';
-  function applyViewMode(mode) {
+  function applyViewMode(mode, saveSync = false) {
     viewMode = mode;
     localStorage.setItem('viewMode', mode);
     if (gridBtn) gridBtn.classList.toggle('active', mode === 'grid');
     if (menuBtn) menuBtn.classList.toggle('active', mode === 'menu');
+    if (saveSync) syncPreferencesToServer({ viewMode: mode });
     if (typeof onViewChange === 'function') onViewChange(mode);
   }
 
-  if (gridBtn) gridBtn.addEventListener('click', () => applyViewMode('grid'));
-  if (menuBtn) menuBtn.addEventListener('click', () => applyViewMode('menu'));
-  applyViewMode(viewMode);
+  if (gridBtn) gridBtn.addEventListener('click', () => applyViewMode('grid', true));
+  if (menuBtn) menuBtn.addEventListener('click', () => applyViewMode('menu', true));
+  applyViewMode(viewMode, false);
 
   const fl = document.querySelector('.footer-left-links');
   if (fl) {
@@ -398,7 +476,10 @@ async function initNotifications(options = {}) {
   if (!bellBtn || !dropdown) return;
 
   let notifications = [];
-  const studentQuery = options.studentId ? `?studentId=${encodeURIComponent(options.studentId)}` : '';
+  const getStudentQuery = () => {
+    const sid = options.studentId ? (localStorage.getItem('studentId') || options.studentId) : '';
+    return sid ? `?studentId=${encodeURIComponent(sid)}` : '';
+  };
 
   function renderNotifications(items) {
     notifications = items || [];
@@ -441,7 +522,7 @@ async function initNotifications(options = {}) {
 
   async function fetchNotifications() {
     try {
-      const res = await fetch(`/api/notifications${studentQuery}`, { headers: authHeaders() });
+      const res = await fetch(`/api/notifications${getStudentQuery()}`, { headers: authHeaders() });
       const data = await res.json();
       renderNotifications(data.notifications || []);
     } catch {}
@@ -460,7 +541,7 @@ async function initNotifications(options = {}) {
 
   if (clearBtn) {
     clearBtn.addEventListener('click', async () => {
-      await fetch(`/api/notifications/clear${studentQuery}`, { method: 'POST', headers: authHeaders() });
+      await fetch(`/api/notifications/clear${getStudentQuery()}`, { method: 'POST', headers: authHeaders() });
       renderNotifications([]);
     });
   }
@@ -469,7 +550,7 @@ async function initNotifications(options = {}) {
   return { renderNotifications, fetchNotifications };
 }
 
-// 2x Scaled NOOR-O Companion (No close button)
+// 2x Scaled NOOR-O Companion with chatbox positioned at top right
 function initMascotCompanion() {
   if (document.getElementById('mascotWidget')) return;
 
@@ -547,6 +628,10 @@ function createSocketClient(handlers = {}) {
     ws.addEventListener('message', evt => {
       try {
         const msg = JSON.parse(evt.data);
+        if (msg.type === 'preferences_updated' && msg.payload) {
+          window.__localPrefChanged = false;
+          applySyncedPreferences(msg.payload);
+        }
         if (handlers.onMessage) handlers.onMessage(msg.type, msg.payload);
       } catch {}
     });

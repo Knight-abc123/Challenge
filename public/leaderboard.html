@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Leaderboard</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=25" />
+  <link rel="stylesheet" href="/css/style.css?v=26" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -52,11 +52,11 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.0.0</span>
-        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <span>v1.12</span>
+        <a class="footer-link" href="/privacy">Privacy Policy</a>
+        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
-      <span class="footer-credit">Made by Knight (Eques)</span>
       <div class="footer-controls">
         <button id="scaleMinusBtn" class="ctrl-btn">-</button>
         <button id="scalePlusBtn" class="ctrl-btn">+</button>
@@ -64,12 +64,12 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=25"></script>
+  <script src="/js/common.js?v=26"></script>
   <script>
     initDisplayControls();
     const params = new URLSearchParams(location.search);
     const isStudent = params.get('role') === 'student';
-    const studentId = localStorage.getItem('studentId') || '';
+    let studentId = localStorage.getItem('studentId') || '';
     const stage = document.getElementById('lbStage');
     const emojis = { 1: String.fromCodePoint(0x1F947), 2: String.fromCodePoint(0x1F948), 3: String.fromCodePoint(0x1F949) };
     let currentLbType = 'mcq';
@@ -80,7 +80,7 @@
       document.getElementById('lbSettingsLink').href = '/settings?role=student';
       initNotifications({ studentId, onNotificationClick(id) { if (id) location.href = `/results?id=${encodeURIComponent(id)}&studentId=${encodeURIComponent(studentId)}`; } }).then(c => { notifCtrl = c; });
       const sock = createSocketClient({
-        onOpen() { sock.send('register_student', { studentId, token: localStorage.getItem('authToken') }); },
+        onOpen() { sock.send('register_student', { studentId: localStorage.getItem('studentId') || studentId, token: localStorage.getItem('authToken') }); },
         onMessage(type, payload) {
           if (type === 'new_notification_alert' || type === 'notifications_updated') {
             if (notifCtrl) notifCtrl.fetchNotifications();
@@ -119,7 +119,7 @@
               <div class="lb-row rank-${s.rank}" style="${!isStudent ? 'cursor:pointer;' : ''}" data-sid="${escapeHtml(s.studentId || '')}">
                 <div class="lb-left">
                   <span class="lb-rank">${emojis[s.rank] || '#' + s.rank}</span>
-                  <span class="lb-name" style="color:#ffffff !important;">${escapeHtml(s.name)}${you}</span>
+                  <span class="lb-name">${escapeHtml(s.name)}${you}</span>
                 </div>
                 <span class="lb-points">${s.score} ${unit}</span>
               </div>
@@ -130,6 +130,12 @@
     }
 
     async function load() {
+      if (isStudent) {
+        const auth = await fetchAuthState();
+        if (auth && auth.user && auth.user.primaryStudentId) {
+          studentId = auth.user.primaryStudentId;
+        }
+      }
       const q = isStudent
         ? `?role=student&studentId=${encodeURIComponent(studentId)}&type=${currentLbType}`
         : `?type=${currentLbType}`;

@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Challenges &mdash; Student</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=25" />
+  <link rel="stylesheet" href="/css/style.css?v=26" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -43,7 +43,7 @@
         <div id="studentDisconnectBanner" class="error-msg-box" style="display:none;"></div>
 
         <div class="scoreboard-hero">
-          <span id="sbName" class="scoreboard-name" style="color:#ffffff !important;">Student</span>
+          <span id="sbName" class="scoreboard-name">Student</span>
           <span class="scoreboard-arrow" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
           </span>
@@ -133,11 +133,11 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.0.0</span>
-        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <span>v1.12</span>
+        <a class="footer-link" href="/privacy">Privacy Policy</a>
+        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
-      <span class="footer-credit">Made by Knight (Eques)</span>
       <div class="footer-controls">
         <button id="scaleMinusBtn" class="ctrl-btn">-</button>
         <button id="scalePlusBtn" class="ctrl-btn">+</button>
@@ -170,7 +170,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=25"></script>
+  <script src="/js/common.js?v=26"></script>
   <script>
     initDisplayControls();
 
@@ -476,6 +476,10 @@
         });
         const d = await res.json();
         if (!res.ok) { showToast(d.error || 'Could not add teacher', true); return; }
+        if (d.primaryStudentId) {
+          studentId = d.primaryStudentId;
+          localStorage.setItem('studentId', studentId);
+        }
         myTeachers = d.teachers || [];
         addTeacherModal.classList.remove('open');
         sock.send('register_student', { studentId, token: localStorage.getItem('authToken') });
@@ -787,7 +791,7 @@
                 <div class="lb-row rank-${p.rank}">
                   <div class="lb-left">
                     <span class="lb-rank">${p.disconnected ? '&mdash;' : (emojis[p.rank] || `#${p.rank}`)}</span>
-                    <span class="lb-name" style="color:#ffffff !important;">${escapeHtml(p.name)}</span>
+                    <span class="lb-name">${escapeHtml(p.name)}</span>
                   </div>
                   <span class="lb-points">${p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.points} pts`}</span>
                 </div>
@@ -1013,7 +1017,7 @@
               <div class="lb-row rank-${p.rank}">
                 <div class="lb-left">
                   <span class="lb-rank">${p.disconnected ? '&mdash;' : (emojis[p.rank] || `#${p.rank}`)}</span>
-                  <span class="lb-name" style="color:#ffffff !important;">${escapeHtml(p.name)} ${p.id === studentId ? '(You)' : ''}</span>
+                  <span class="lb-name">${escapeHtml(p.name)} ${p.id === studentId ? '(You)' : ''}</span>
                 </div>
                 <span id="st_lb_pts_${idx}" class="lb-points">${p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.prevPoints} pts`}</span>
               </div>
@@ -1051,7 +1055,7 @@
         breakdownEl.innerHTML = myTeachers.map(t => `
           <div class="roster-item" style="padding:0.65rem 0.9rem;">
             <div style="min-width:0;">
-              <div style="font-weight:700;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffff !important;">${escapeHtml(t.teacherName)}</div>
+              <div style="font-weight:700;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);">${escapeHtml(t.teacherName)}</div>
               <div style="font-size:0.74rem;color:var(--text-muted);">ID: <span style="letter-spacing:0.04em;font-weight:600;">${escapeHtml(t.teacherCode || '')}</span></div>
             </div>
             <div style="display:flex;align-items:center;gap:0.6rem;">
@@ -1125,6 +1129,10 @@
         if (isSignedInStudent) {
           studentAccountId = authData.user.id;
           studentName = authData.user.name;
+          if (authData.user.primaryStudentId) {
+            studentId = authData.user.primaryStudentId;
+            localStorage.setItem('studentId', studentId);
+          }
           localStorage.setItem('studentName', studentName);
           localStorage.setItem('studentAuthMode', 'account');
         } else {
@@ -1132,6 +1140,10 @@
         }
         const res = await fetch(`/api/student/state?studentId=${encodeURIComponent(studentId)}`, { headers: authHeaders() });
         const d = await res.json();
+        if (d.primaryStudentId) {
+          studentId = d.primaryStudentId;
+          localStorage.setItem('studentId', studentId);
+        }
         studentTotalPoints = Number(d.totalPoints || 0);
         studentTotalQuizMarks = Number(d.totalQuizMarks || 0);
         myTeachers = isSignedInStudent ? (d.teachers || []) : [];
@@ -1181,7 +1193,6 @@
           updateChatState();
         } else if (type === 'disconnected_from_challenge') {
           if (quizAutosaveInterval) { clearInterval(quizAutosaveInterval); quizAutosaveInterval = null; }
-          // If already submitted quiz, ignore any disconnect banner
           if (studentState && studentState.quizSubmitted) return;
           doubleOverlay.classList.remove('active');
           studentState = null;
@@ -1237,6 +1248,9 @@
               try { new Notification('Challenges', { body: payload.message, icon: '/favicon.png' }); } catch {}
             }
           }
+        } else if (type === 'preferences_updated' && window.__mascot) {
+          const inMcq = Boolean((soloSession && soloSession.challengeType !== 'quiz') || (studentState && studentState.active && studentState.joined && studentState.challengeType !== 'quiz'));
+          window.__mascot.setVisible(inMcq);
         }
       }
     });

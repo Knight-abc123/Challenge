@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Live Challenge</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="stylesheet" href="/css/style.css?v=26" />
 </head>
@@ -37,11 +37,10 @@
     <div class="double-sub-anim">Double Points Question</div>
   </div>
 
-  <!-- Floating Chat Panel for Host (Header shows 'Live Chat' instead of teacher's name) -->
   <div id="hostChatPanel" class="floating-chat-panel">
     <div class="chat-panel-header">
       <div class="chat-teacher-frame">
-        <span>Live Chat</span>
+        <span id="htChatTeacherName">Teacher</span>
         <span class="status-active">Active</span>
       </div>
       <div style="display:flex;align-items:center;gap:0.4rem;">
@@ -68,11 +67,11 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
-        <span>v1.0.0</span>
-        <a class="footer-link" href="mailto:knight.eg@tuta.io?subject=Support%20-%20Challenge">Support</a>
+        <span>v1.12</span>
+        <a class="footer-link" href="/privacy">Privacy Policy</a>
+        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
         <a class="footer-link" href="https://503305404.xyz" target="_blank" rel="noopener">503305404.xyz</a>
       </div>
-      <span class="footer-credit">Made by Knight (Eques)</span>
       <div class="footer-controls">
         <button id="scaleMinusBtn" class="ctrl-btn">-</button>
         <button id="scalePlusBtn" class="ctrl-btn">+</button>
@@ -95,6 +94,7 @@
 
     const hostChatPanel = document.getElementById('hostChatPanel');
     const closeHostChatBtn = document.getElementById('closeHostChatBtn');
+    const htChatTeacherName = document.getElementById('htChatTeacherName');
     const chatRecipientSelect = document.getElementById('chatRecipientSelect');
     const hostChatList = document.getElementById('hostChatList');
     const htChatInput = document.getElementById('htChatInput');
@@ -102,10 +102,10 @@
     const htChatCounter = document.getElementById('htChatCounter');
 
     let currentState = null;
-    let lastLbKey = '';
     const hostChatMessages = [];
     let unreadChatCount = 0;
     const teacherName = localStorage.getItem('cachedTeacher') ? JSON.parse(localStorage.getItem('cachedTeacher')).name : 'Teacher';
+    htChatTeacherName.textContent = teacherName;
 
     initCustomSelect(chatRecipientSelect, { compact: true });
 
@@ -381,7 +381,7 @@
             <div class="participants-chips">
               ${currentState.participants.length === 0
                 ? '<span style="color:var(--text-muted);font-size:0.9rem;">Waiting for participants to join...</span>'
-                : currentState.participants.map(p => `<span class="participant-chip" style="color:#ffffff !important;">${escapeHtml(p.name)}${p.disconnected ? ' (Disconnected)' : ''}</span>`).join('')}
+                : currentState.participants.map(p => `<span class="participant-chip">${escapeHtml(p.name)}${p.disconnected ? ' (Disconnected)' : ''}</span>`).join('')}
             </div>
           </div>
 
@@ -427,7 +427,7 @@
                 ${participants.length === 0 ? '<div class="empty-state">No students connected.</div>' : participants.map(p => `
                   <div class="roster-item" style="padding:0.65rem 0.85rem;">
                     <div>
-                      <strong style="color:#ffffff !important;">${escapeHtml(p.name)}</strong>
+                      <strong style="color:var(--text);">${escapeHtml(p.name)}</strong>
                       <span style="font-size:0.75rem;color:var(--text-muted);display:block;">
                         ${p.submitted ? 'Submitted and locked in' : `Answered ${p.answeredCount || 0} / ${currentState.totalQuestions} questions`}
                       </span>
@@ -533,7 +533,7 @@
               <div class="lb-row rank-${p.rank}">
                 <div class="lb-left">
                   <span class="lb-rank">${p.disconnected ? '&mdash;' : (emojis[p.rank] || `#${p.rank}`)}</span>
-                  <span class="lb-name" style="color:#ffffff !important;">${escapeHtml(p.name)}</span>
+                  <span class="lb-name">${escapeHtml(p.name)}</span>
                 </div>
                 <span class="lb-points">${p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.points} pts`}</span>
               </div>

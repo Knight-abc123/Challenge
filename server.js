@@ -110,8 +110,11 @@ function loadDB() {
 
 let db = loadDB();
 function saveDB() {
-  try { fs.writeFileSync(DB_PATH, encryptPayload(db), { mode: 0o600 }); }
-  catch (err) {}
+  try {
+    const tmpPath = DB_PATH + '.tmp';
+    fs.writeFileSync(tmpPath, encryptPayload(db), { mode: 0o600 });
+    fs.renameSync(tmpPath, DB_PATH);
+  } catch (err) {}
 }
 
 function generateUniqueTeacherCode() {
@@ -133,8 +136,17 @@ for (const u of db.users) {
     u.teacherCode = generateUniqueTeacherCode();
     migrated = true;
   }
-  if (u.role === 'student' && u.totalQuizMarks === undefined) {
-    u.totalQuizMarks = 0;
+  if (u.role === 'student') {
+    if (u.totalQuizMarks === undefined) { u.totalQuizMarks = 0; migrated = true; }
+    if (!u.primaryStudentId) {
+      u.primaryStudentId = (Array.isArray(u.studentIds) && u.studentIds[0]) || genId('st');
+      if (!Array.isArray(u.studentIds)) u.studentIds = [u.primaryStudentId];
+      else if (!u.studentIds.includes(u.primaryStudentId)) u.studentIds.unshift(u.primaryStudentId);
+      migrated = true;
+    }
+  }
+  if (!u.preferences || typeof u.preferences !== 'object') {
+    u.preferences = {};
     migrated = true;
   }
 }
@@ -152,7 +164,6 @@ function purgeRetentionPolicies() {
   db.deleted = db.deleted.filter(item => (now - (item.deletedAt || now)) < THIRTY_DAYS_MS);
   if (db.deleted.length !== beforeDeleted) changed = true;
 
-  // Unregistered students: permanently purged after 10 days
   for (const tid of Object.keys(db.teacherUnregistered)) {
     const list = db.teacherUnregistered[tid] || {};
     for (const sid of Object.keys(list)) {
@@ -163,7 +174,6 @@ function purgeRetentionPolicies() {
     }
   }
 
-  // Temporary students: data purged from teacher records after 5 days
   for (const tid of Object.keys(db.teacherStudents)) {
     const roster = db.teacherStudents[tid] || {};
     for (const sid of Object.keys(roster)) {
@@ -248,21 +258,121 @@ function sanitizeUser(u) {
     id: u.id, name: u.name, email: u.email, role: u.role,
     provider: u.provider, verified: Boolean(u.verified),
     teacherCode: u.teacherCode || null,
+    primaryStudentId: u.primaryStudentId || null,
+    preferences: (u.preferences && typeof u.preferences === 'object') ? u.preferences : {},
     totalPoints: u.totalPoints || 0,
     totalQuizMarks: u.totalQuizMarks || 0
   };
 }
 
-function linkStudentIdToUser(user, sid) {
-  if (!user || user.role !== 'student' || !sid) return;
-  if (!Array.isArray(user.studentIds)) user.studentIds = [];
+function mergeStudentIdIntoPrimary(user, fromSid) {
+  if (!user || user.role !== 'student') return;
+  const toSid = user.primaryStudentId;
+  if (!fromSid || !toSid || fromSid === toSid) return;
   let changed = false;
-  if (!user.studentIds.includes(sid)) {
-    user.studentIds.push(sid);
+
+  for (const tid of Object.keys(db.teacherStudents)) {
+    const roster = db.teacherStudents[tid] || {};
+    if (roster[fromSid]) {
+      if (!roster[toSid]) {
+        roster[toSid] = {
+          ...roster[fromSid],
+          studentId: toSid,
+          accountId: user.id,
+          name: user.name
+        };
+      } else {
+        roster[toSid].points = (Number(roster[toSid].points) || 0) + (Number(roster[fromSid].points) || 0);
+        roster[toSid].quizMarks = (Number(roster[toSid].quizMarks) || 0) + (Number(roster[fromSid].quizMarks) || 0);
+        roster[toSid].accountId = user.id;
+        roster[toSid].name = user.name;
+      }
+      delete roster[fromSid];
+      changed = true;
+      broadcastTeacher(tid, 'roster_updated', {});
+    }
+    for (const g of (db.teacherGroups[tid] || [])) {
+      if (Array.isArray(g.studentIds) && g.studentIds.includes(fromSid)) {
+        g.studentIds = [...new Set(g.studentIds.map(id => (id === fromSid ? toSid : id)))];
+        changed = true;
+      }
+    }
+  }
+
+  for (const tid of Object.keys(db.teacherBlocked)) {
+    const blkMap = db.teacherBlocked[tid] || {};
+    if (blkMap[fromSid]) {
+      if (!blkMap[toSid]) blkMap[toSid] = { ...blkMap[fromSid], studentId: toSid, accountId: user.id };
+      delete blkMap[fromSid];
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(db.studentHistory[fromSid]) && db.studentHistory[fromSid].length > 0) {
+    if (!Array.isArray(db.studentHistory[toSid])) db.studentHistory[toSid] = [];
+    const seen = new Set(db.studentHistory[toSid].map(h => h.id));
+    for (const h of db.studentHistory[fromSid]) {
+      if (!seen.has(h.id)) {
+        db.studentHistory[toSid].push(h);
+        seen.add(h.id);
+      }
+    }
+    db.studentHistory[toSid].sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));
+    delete db.studentHistory[fromSid];
     changed = true;
   }
+
+  for (const n of db.notifications) {
+    if (Array.isArray(n.participantIds) && n.participantIds.includes(fromSid)) {
+      n.participantIds = [...new Set(n.participantIds.map(id => (id === fromSid ? toSid : id)))];
+      changed = true;
+    }
+  }
+
+  for (const chId of Object.keys(db.results)) {
+    const r = db.results[chId];
+    if (r && Array.isArray(r.participants)) {
+      for (const p of r.participants) {
+        if (p.id === fromSid && !r.participants.some(x => x.id === toSid)) {
+          p.id = toSid;
+          p.accountId = user.id;
+          changed = true;
+        }
+      }
+    }
+  }
+
+  delete db.studentStats[fromSid];
+  delete db.studentQuizStats[fromSid];
+  if (changed) saveDB();
+}
+
+function linkStudentIdToUser(user, sid) {
+  if (!user || user.role !== 'student') return null;
+  if (!Array.isArray(user.studentIds)) user.studentIds = [];
+  let changed = false;
+
+  if (!user.primaryStudentId) {
+    user.primaryStudentId = user.studentIds[0] || (sid ? String(sid) : genId('st'));
+    changed = true;
+  }
+  if (!user.studentIds.includes(user.primaryStudentId)) {
+    user.studentIds.unshift(user.primaryStudentId);
+    changed = true;
+  }
+
+  const cleanSid = sid ? String(sid).trim() : '';
+  if (cleanSid && cleanSid !== user.primaryStudentId) {
+    if (!user.studentIds.includes(cleanSid)) {
+      user.studentIds.push(cleanSid);
+      changed = true;
+    }
+    mergeStudentIdIntoPrimary(user, cleanSid);
+  }
+
+  const targetSid = user.primaryStudentId;
   for (const tid of Object.keys(db.teacherStudents)) {
-    const st = (db.teacherStudents[tid] || {})[sid];
+    const st = (db.teacherStudents[tid] || {})[targetSid];
     if (st) {
       if (st.accountId !== user.id) { st.accountId = user.id; changed = true; }
       if (st.name !== user.name) {
@@ -273,6 +383,16 @@ function linkStudentIdToUser(user, sid) {
     }
   }
   if (changed) saveDB();
+  recalculateStudentPoints(targetSid);
+  return targetSid;
+}
+
+function resolveStudentId(user, rawSid) {
+  const sid = String(rawSid || '').trim();
+  if (user && user.role === 'student') {
+    return linkStudentIdToUser(user, sid);
+  }
+  return sid;
 }
 
 function recalculateStudentPoints(sid) {
@@ -296,7 +416,7 @@ function recalculateStudentPoints(sid) {
   db.studentStats[sid] = mcqTotal;
   db.studentQuizStats[sid] = quizTotal;
 
-  const user = db.users.find(u => u.role === 'student' && Array.isArray(u.studentIds) && u.studentIds.includes(sid));
+  const user = db.users.find(u => u.role === 'student' && (u.primaryStudentId === sid || (Array.isArray(u.studentIds) && u.studentIds.includes(sid))));
   if (user) {
     user.totalPoints = mcqTotal;
     user.totalQuizMarks = quizTotal;
@@ -622,7 +742,7 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
-const PAGES = ['challenges', 'editor', 'host', 'student', 'archived', 'deleted', 'results', 'auth', 'settings', 'leaderboard', 'history', 'install'];
+const PAGES = ['challenges', 'editor', 'host', 'student', 'archived', 'deleted', 'results', 'auth', 'settings', 'leaderboard', 'history', 'install', 'privacy'];
 app.get('/', (req, res) => {
   const user = getAuthUser(req);
   if (user && req.query.choose !== '1') {
@@ -649,14 +769,37 @@ for (const page of PAGES) {
 app.use(express.static(PUBLIC_DIR, { etag: false, setHeaders: (res) => { res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate"); } }));
 
 app.get('/api/auth/me', (req, res) => {
+  const user = getAuthUser(req);
+  const qSid = req.query.studentId ? String(req.query.studentId) : '';
+  if (user && user.role === 'student') {
+    linkStudentIdToUser(user, qSid);
+  }
   res.json({
-    user: sanitizeUser(getAuthUser(req)),
+    user: sanitizeUser(user),
     oauthConfigured: {
       google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
       github: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET)
     },
     smtpConfigured: hasSmtpEnv()
   });
+});
+
+app.put('/api/auth/preferences', (req, res) => {
+  const user = getAuthUser(req);
+  if (!user) return res.status(401).json({ error: 'Not signed in.' });
+  if (!user.preferences || typeof user.preferences !== 'object') user.preferences = {};
+  const body = req.body || {};
+  const allowed = ['themePref', 'contrastPref', 'uiScale', 'hideMascot', 'inAppNotifsOff', 'webPushNotifsOff', 'viewMode'];
+  for (const key of allowed) {
+    if (body[key] !== undefined) user.preferences[key] = body[key];
+  }
+  saveDB();
+  wss.clients.forEach(c => {
+    if (c.readyState === 1 && c.meta && c.meta.userId === user.id) {
+      sendWS(c, 'preferences_updated', user.preferences);
+    }
+  });
+  res.json({ preferences: user.preferences });
 });
 
 app.post('/api/auth/signup', async (req, res) => {
@@ -670,14 +813,17 @@ app.post('/api/auth/signup', async (req, res) => {
   if (db.users.some(u => u.email === cleanEmail && u.role === userRole)) {
     return res.status(409).json({ error: 'An account with this email already exists.' });
   }
+  const primarySid = userRole === 'student' ? (studentId ? String(studentId) : genId('st')) : null;
   const user = {
     id: genId('usr'), name: cleanName, email: cleanEmail,
     passwordHash: hashPassword(String(password)), role: userRole,
     provider: 'email', verified: false, teacherCode: null,
-    studentIds: (userRole === 'student' && studentId) ? [String(studentId)] : [],
+    primaryStudentId: primarySid,
+    studentIds: primarySid ? [primarySid] : [],
     nameHistory: [],
-    totalPoints: (userRole === 'student' && studentId) ? (db.studentStats[studentId] || 0) : 0,
-    totalQuizMarks: (userRole === 'student' && studentId) ? (db.studentQuizStats[studentId] || 0) : 0,
+    preferences: {},
+    totalPoints: (userRole === 'student' && primarySid) ? (db.studentStats[primarySid] || 0) : 0,
+    totalQuizMarks: (userRole === 'student' && primarySid) ? (db.studentQuizStats[primarySid] || 0) : 0,
     createdAt: Date.now()
   };
   db.users.push(user);
@@ -689,7 +835,7 @@ app.post('/api/auth/signup', async (req, res) => {
 });
 
 app.post('/api/auth/login', async (req, res) => {
-  const { email, password, role } = req.body || {};
+  const { email, password, role, studentId } = req.body || {};
   const cleanEmail = String(email || '').trim().toLowerCase();
   const user = db.users.find(u => u.email === cleanEmail && (!role || u.role === role));
   if (!user) return res.status(404).json({ error: "User doesn't exist" });
@@ -705,6 +851,7 @@ app.post('/api/auth/login', async (req, res) => {
     });
   }
   if (user.role === 'teacher' && !user.teacherCode) user.teacherCode = generateUniqueTeacherCode();
+  if (user.role === 'student') linkStudentIdToUser(user, studentId);
   const token = createSessionForUser(res, user);
   res.json({ user: sanitizeUser(user), token });
 });
@@ -772,17 +919,12 @@ app.get('/api/auth/verify', (req, res) => {
   if (!user) return res.status(400).send('<html><body style="font-family:sans-serif;text-align:center;padding:60px;"><h2>Link invalid or expired</h2><a href="/auth">Back to Sign In</a></body></html>');
   user.verified = true;
   if (user.role === 'teacher' && !user.teacherCode) user.teacherCode = generateUniqueTeacherCode();
-  if (user.role === 'student' && Array.isArray(user.studentIds)) {
-    for (const sId of user.studentIds) {
-      user.totalPoints = Math.max(user.totalPoints || 0, db.studentStats[sId] || 0);
-      user.totalQuizMarks = Math.max(user.totalQuizMarks || 0, db.studentQuizStats[sId] || 0);
-    }
-  }
+  if (user.role === 'student') linkStudentIdToUser(user, null);
   delete user.verifyToken;
   delete user.verifyExpires;
   const sessionToken = createSessionForUser(res, user);
   const target = user.role === 'student' ? '/student' : '/challenges';
-  res.send(`<html><body style="font-family:sans-serif;text-align:center;padding:60px;background:#f4f4f6;"><div style="background:#fff;max-width:420px;margin:auto;padding:32px;border-radius:20px;border:1px solid #e4e4e7;"><h2>Email Verified!</h2><p>${user.email} is verified.</p>${user.teacherCode ? `<p>Teacher ID: <strong>${user.teacherCode}</strong></p>` : ''}<a href="${target}" onclick="event.preventDefault();location.replace(${JSON.stringify(target)});" style="display:inline-block;margin-top:14px;background:#09090b;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:700;">Continue</a></div><script>localStorage.setItem('authToken',${JSON.stringify(sessionToken)});localStorage.setItem('hasLoggedInBefore','true');localStorage.setItem('lastRole',${JSON.stringify(user.role)});${user.role==='student'?`localStorage.setItem('studentAuthMode','account');localStorage.setItem('studentName',${JSON.stringify(user.name)});`:''}</script></body></html>`);
+  res.send(`<html><body style="font-family:sans-serif;text-align:center;padding:60px;background:#f4f4f6;"><div style="background:#fff;max-width:420px;margin:auto;padding:32px;border-radius:20px;border:1px solid #e4e4e7;"><h2>Email Verified!</h2><p>${user.email} is verified.</p>${user.teacherCode ? `<p>Teacher ID: <strong>${user.teacherCode}</strong></p>` : ''}<a href="${target}" onclick="event.preventDefault();location.replace(${JSON.stringify(target)});" style="display:inline-block;margin-top:14px;background:#09090b;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:700;">Continue</a></div><script>localStorage.setItem('authToken',${JSON.stringify(sessionToken)});localStorage.setItem('hasLoggedInBefore','true');localStorage.setItem('lastRole',${JSON.stringify(user.role)});${user.role==='student'?`localStorage.setItem('studentAuthMode','account');localStorage.setItem('studentName',${JSON.stringify(user.name)});localStorage.setItem('studentId',${JSON.stringify(user.primaryStudentId || '')});`:''}</script></body></html>`);
 });
 
 app.post('/api/auth/logout', (req, res) => {
@@ -794,7 +936,8 @@ app.post('/api/auth/logout', (req, res) => {
 
 app.delete('/api/auth/account', (req, res) => {
   const user = getAuthUser(req);
-  const sid = String((req.body && req.body.studentId) || req.query.studentId || '').trim();
+  const rawSid = String((req.body && req.body.studentId) || req.query.studentId || '').trim();
+  const sid = resolveStudentId(user, rawSid);
   if (user) {
     if (user.role === 'teacher') {
       const ts = getTeacherSession(user.id);
@@ -869,15 +1012,13 @@ app.put('/api/auth/profile', (req, res) => {
       user.nameHistory.unshift({ name: user.name, changedAt: Date.now() });
       if (user.nameHistory.length > 20) user.nameHistory.pop();
     }
-    if (studentId) {
-      if (!Array.isArray(user.studentIds)) user.studentIds = [];
-      if (!user.studentIds.includes(String(studentId))) user.studentIds.push(String(studentId));
-    }
+    linkStudentIdToUser(user, studentId);
   }
   user.name = cleanName;
 
   if (user.role === 'student') {
     const knownSids = new Set(Array.isArray(user.studentIds) ? user.studentIds : []);
+    if (user.primaryStudentId) knownSids.add(user.primaryStudentId);
     if (studentId) knownSids.add(String(studentId));
 
     for (const tid of Object.keys(db.teacherStudents)) {
@@ -921,15 +1062,18 @@ function finishOAuthLogin(req, res, { provider, providerId, email, name, role, m
     return res.redirect(`${errBase}&error=${encodeURIComponent("User doesn't exist")}`);
   }
   if (!user) {
+    const pSid = role === 'student' ? (cleanSid || genId('st')) : null;
     user = {
       id: genId('usr'), name: String(name || cleanEmail.split('@')[0] || 'User').trim(),
       email: cleanEmail, role: role === 'student' ? 'student' : 'teacher',
       provider, providerId, verified: true,
       teacherCode: role === 'teacher' ? generateUniqueTeacherCode() : null,
-      studentIds: (role === 'student' && cleanSid) ? [cleanSid] : [],
+      primaryStudentId: pSid,
+      studentIds: pSid ? [pSid] : [],
       nameHistory: [],
-      totalPoints: (role === 'student' && cleanSid) ? (db.studentStats[cleanSid] || 0) : 0,
-      totalQuizMarks: (role === 'student' && cleanSid) ? (db.studentQuizStats[cleanSid] || 0) : 0,
+      preferences: {},
+      totalPoints: (role === 'student' && pSid) ? (db.studentStats[pSid] || 0) : 0,
+      totalQuizMarks: (role === 'student' && pSid) ? (db.studentQuizStats[pSid] || 0) : 0,
       createdAt: Date.now()
     };
     db.users.push(user);
@@ -937,14 +1081,7 @@ function finishOAuthLogin(req, res, { provider, providerId, email, name, role, m
     user.verified = true;
     if (!user.providerId) user.providerId = providerId;
     if (user.role === 'teacher' && !user.teacherCode) user.teacherCode = generateUniqueTeacherCode();
-    if (user.role === 'student' && cleanSid) {
-      if (!Array.isArray(user.studentIds)) user.studentIds = [];
-      if (!user.studentIds.includes(cleanSid)) {
-        user.studentIds.push(cleanSid);
-        user.totalPoints = Math.max(user.totalPoints || 0, db.studentStats[cleanSid] || 0);
-        user.totalQuizMarks = Math.max(user.totalQuizMarks || 0, db.studentQuizStats[cleanSid] || 0);
-      }
-    }
+    if (user.role === 'student') linkStudentIdToUser(user, cleanSid);
   }
   const token = createSessionForUser(res, user);
   const dest = returnTo || (user.role === 'student' ? '/student' : '/challenges');
@@ -952,7 +1089,7 @@ function finishOAuthLogin(req, res, { provider, providerId, email, name, role, m
     const deepUrl = `challengesapp://auth?token=${encodeURIComponent(token)}&role=${encodeURIComponent(user.role)}&name=${encodeURIComponent(user.name)}&dest=${encodeURIComponent(dest)}`;
     return res.send(`<html><body style="font-family:sans-serif;text-align:center;padding:50px;"><h2>Signed in!</h2><p>Returning to Challenge app...</p><a href="${deepUrl}" style="display:inline-block;padding:12px 24px;background:#09090b;color:#fff;border-radius:999px;text-decoration:none;font-weight:700;">Open App</a><script>window.location.href=${JSON.stringify(deepUrl)};</script></body></html>`);
   }
-  res.send(`<html><body><script>localStorage.setItem('authToken',${JSON.stringify(token)});localStorage.setItem('hasLoggedInBefore','true');localStorage.setItem('lastRole',${JSON.stringify(user.role)});${user.role==='student'?`localStorage.setItem('studentAuthMode','account');localStorage.setItem('studentName',${JSON.stringify(user.name)});`:''}window.location.replace(${JSON.stringify(dest)});</script></body></html>`);
+  res.send(`<html><body><script>localStorage.setItem('authToken',${JSON.stringify(token)});localStorage.setItem('hasLoggedInBefore','true');localStorage.setItem('lastRole',${JSON.stringify(user.role)});${user.role==='student'?`localStorage.setItem('studentAuthMode','account');localStorage.setItem('studentName',${JSON.stringify(user.name)});localStorage.setItem('studentId',${JSON.stringify(user.primaryStudentId || '')});`:''}window.location.replace(${JSON.stringify(dest)});</script></body></html>`);
 }
 
 app.get('/api/auth/oauth/:provider', (req, res) => {
@@ -1262,15 +1399,15 @@ app.delete('/api/deleted', (req, res) => {
 });
 
 app.get('/api/notifications', (req, res) => {
-  const sid = req.query.studentId ? String(req.query.studentId) : null;
-  if (sid) {
+  const user = getAuthUser(req);
+  const rawSid = req.query.studentId ? String(req.query.studentId) : null;
+  if (rawSid || (user && user.role === 'student')) {
+    const sid = resolveStudentId(user, rawSid);
     return res.json({
       notifications: db.notifications.filter(n => Array.isArray(n.participantIds) && n.participantIds.includes(sid))
     });
   }
-  const user = getAuthUser(req);
   if (!user || user.role !== 'teacher') return res.json({ notifications: [] });
-  // Teachers do not receive notifications that they corrected a quiz
   res.json({
     notifications: db.notifications.filter(n => n.ownerId === user.id && n.type !== 'live_available' && n.type !== 'quiz_corrected')
   });
@@ -1283,12 +1420,13 @@ app.post('/api/notifications/:id/read', (req, res) => {
 });
 
 app.post('/api/notifications/clear', (req, res) => {
-  const sid = req.query.studentId ? String(req.query.studentId) : null;
-  if (sid) {
+  const user = getAuthUser(req);
+  const rawSid = req.query.studentId ? String(req.query.studentId) : null;
+  if (rawSid || (user && user.role === 'student')) {
+    const sid = resolveStudentId(user, rawSid);
     db.notifications = db.notifications.filter(n => !(Array.isArray(n.participantIds) && n.participantIds.includes(sid)));
     saveDB(); return res.json({ ok: true });
   }
-  const user = getAuthUser(req);
   if (user && user.role === 'teacher') {
     db.notifications = db.notifications.filter(n => n.ownerId !== user.id || n.type === 'live_available');
     saveDB();
@@ -1328,8 +1466,9 @@ app.post('/api/student/solo/:challengeId/submit', (req, res) => {
     || db.archived.find(c => c.id === req.params.challengeId);
   if (!ch) return res.status(404).json({ error: 'Challenge not found.' });
 
+  const user = getAuthUser(req);
   const { studentId, answers } = req.body || {};
-  const sid = String(studentId || '').trim();
+  const sid = resolveStudentId(user, studentId);
   const ansMap = answers || {};
   const isQuiz = ch.challengeType === 'quiz';
   const teacher = db.users.find(u => u.id === ch.ownerId);
@@ -1422,7 +1561,8 @@ app.post('/api/student/solo/:challengeId/submit', (req, res) => {
 });
 
 app.get('/api/student/quiz-results', (req, res) => {
-  const sid = String(req.query.studentId || '').trim();
+  const user = getAuthUser(req);
+  const sid = resolveStudentId(user, req.query.studentId);
   if (!sid) return res.json({ quizzes: [] });
   const list = (db.studentHistory[sid] || [])
     .filter(h => h.challengeType === 'quiz' && h.sessionMode !== 'solo');
@@ -1430,9 +1570,11 @@ app.get('/api/student/quiz-results', (req, res) => {
 });
 
 app.get('/api/results/:challengeId', (req, res) => {
+  const user = getAuthUser(req);
   const result = db.results[req.params.challengeId];
-  const sid = req.query.studentId ? String(req.query.studentId) : null;
-  if (sid) {
+  const rawSid = req.query.studentId ? String(req.query.studentId) : null;
+  if (rawSid || (user && user.role === 'student')) {
+    const sid = resolveStudentId(user, rawSid);
     const histEntry = (db.studentHistory[sid] || []).find(h => h.challengeId === req.params.challengeId && h.sessionMode !== 'solo');
     if (histEntry && histEntry.challengeType === 'quiz') {
       return res.json({
@@ -1446,7 +1588,7 @@ app.get('/api/results/:challengeId', (req, res) => {
         studentOnly: true,
         participants: [{
           id: sid,
-          name: (getAuthUser(req) && getAuthUser(req).name) || 'Student',
+          name: (user && user.name) || 'Student',
           points: histEntry.points || 0,
           totalMarks: histEntry.totalMarks,
           corrected: Boolean(histEntry.corrected),
@@ -1459,12 +1601,12 @@ app.get('/api/results/:challengeId', (req, res) => {
     if (!mine) return res.json({ empty: true, studentOnly: true, challengeId: result.challengeId, challengeName: result.challengeName });
     return res.json({ ...result, studentOnly: true, participants: [mine] });
   }
-  const user = requireTeacher(req, res);
-  if (!user) return;
-  const ch = db.challenges.find(c => c.id === req.params.challengeId && c.ownerId === user.id)
-    || db.archived.find(c => c.id === req.params.challengeId && c.ownerId === user.id)
-    || db.deleted.find(c => c.id === req.params.challengeId && c.ownerId === user.id);
-  if (!result || result.ownerId !== user.id) {
+  const teacher = requireTeacher(req, res);
+  if (!teacher) return;
+  const ch = db.challenges.find(c => c.id === req.params.challengeId && c.ownerId === teacher.id)
+    || db.archived.find(c => c.id === req.params.challengeId && c.ownerId === teacher.id)
+    || db.deleted.find(c => c.id === req.params.challengeId && c.ownerId === teacher.id);
+  if (!result || result.ownerId !== teacher.id) {
     return res.json({ empty: true, studentOnly: false, challengeId: req.params.challengeId, challengeName: ch ? ch.name : 'Challenge' });
   }
   res.json({ ...result, studentOnly: false });
@@ -1529,7 +1671,6 @@ app.post('/api/quiz-results/:challengeId/correct', (req, res) => {
     histEntry.quizQuestions = p.quizQuestions;
   }
 
-  // Notify student ONLY (Teacher does NOT receive notification that they corrected a quiz)
   const notif = {
     id: genId('notif'),
     ownerId: null,
@@ -1547,7 +1688,6 @@ app.post('/api/quiz-results/:challengeId/correct', (req, res) => {
 
   broadcastTeacher(user.id, 'roster_updated', {});
 
-  // Real-time instant notification broadcast to student socket
   wss.clients.forEach(c => {
     if (c.readyState === 1 && c.meta && c.meta.role === 'student' && (c.meta.studentId === studentId || (p.accountId && c.meta.userId === p.accountId))) {
       sendWS(c, 'notifications_updated', db.notifications.filter(n => Array.isArray(n.participantIds) && n.participantIds.includes(studentId)));
@@ -1627,13 +1767,21 @@ app.delete('/api/teacher/students/:studentId', (req, res) => {
 
 app.delete('/api/student/teachers/:teacherId', (req, res) => {
   const user = getAuthUser(req);
-  const sid = String(req.query.studentId || (req.body && req.body.studentId) || '').trim();
-  if (!user && !sid) return res.status(401).json({ error: 'Not authenticated.' });
+  const rawSid = String(req.query.studentId || (req.body && req.body.studentId) || '').trim();
+  if (!user && !rawSid) return res.status(401).json({ error: 'Not authenticated.' });
   const teacherId = req.params.teacherId;
-  const targetSid = sid || (user && user.studentIds && user.studentIds[0]) || null;
+  const targetSid = resolveStudentId(user, rawSid);
   if (!targetSid) return res.status(400).json({ error: 'Missing student ID.' });
 
   removeTeacherFromStudent(teacherId, targetSid);
+  if (user && user.role === 'student') {
+    wss.clients.forEach(c => {
+      if (c.readyState === 1 && c.meta && c.meta.role === 'student' && (c.meta.userId === user.id || c.meta.studentId === targetSid)) {
+        sendWS(c, 'student_stats_updated', {});
+        sendWS(c, 'student_live_list', getLiveListForStudent(targetSid));
+      }
+    });
+  }
   res.json({ ok: true, teachers: getStudentTeachers(targetSid) });
 });
 
@@ -1654,7 +1802,7 @@ app.post('/api/teacher/block/:studentId', (req, res) => {
     if (liveP.graceTimer) { clearTimeout(liveP.graceTimer); liveP.graceTimer = null; }
     liveP.disconnected = true;
     wss.clients.forEach(c => {
-      if (c.readyState === 1 && c.meta && c.meta.role === 'student' && c.meta.sessionId === ts.sessionId && c.meta.studentId === sid) {
+      if (c.readyState === 1 && c.meta && c.meta.role === 'student' && c.meta.sessionId === ts.sessionId && (c.meta.studentId === sid || (accountId && c.meta.userId === accountId))) {
         c.meta.sessionId = null;
         sendWS(c, 'error_msg', { message: 'You have been blocked by this teacher.' });
         sendWS(c, 'student_state', { active: false });
@@ -1704,52 +1852,59 @@ app.post('/api/student/join-teacher', (req, res) => {
     return res.status(403).json({ error: 'Sign in with a student email or OAuth account to access teachers.' });
   }
   const { studentId, studentName, teacherCode } = req.body || {};
+  const effectiveSid = resolveStudentId(user, studentId);
   const cleanCode = String(teacherCode || '').trim().toUpperCase();
   const cleanName = String(user.name || studentName || '').trim().slice(0, 48);
-  if (!studentId || !cleanName) return res.status(400).json({ error: 'Student ID and name are required.' });
+  if (!effectiveSid || !cleanName) return res.status(400).json({ error: 'Student ID and name are required.' });
   if (cleanCode.length !== 16) return res.status(400).json({ error: 'Teacher ID must be 16 characters.' });
   const teacher = db.users.find(u => u.role === 'teacher' && u.verified && u.teacherCode === cleanCode);
   if (!teacher) return res.status(404).json({ error: 'No teacher found with that 16-character ID.' });
-  if (isBlockedByTeacher(teacher.id, studentId, user.id)) {
+  if (isBlockedByTeacher(teacher.id, effectiveSid, user.id)) {
     return res.status(403).json({ error: 'You have been blocked by this teacher.' });
   }
   if (!db.teacherStudents[teacher.id]) db.teacherStudents[teacher.id] = {};
-  if (!db.teacherStudents[teacher.id][studentId]) {
-    const sids = new Set(Array.isArray(user.studentIds) ? user.studentIds : []);
-    sids.add(studentId);
+  if (!db.teacherStudents[teacher.id][effectiveSid]) {
     let priorTeacherPoints = 0;
     let priorTeacherQuizMarks = 0;
-    for (const sId of sids) {
-      const hist = db.studentHistory[sId] || [];
-      for (const h of hist) {
-        if (h.ownerId === teacher.id && !h.disconnected) {
-          if (h.challengeType === 'quiz' && h.corrected) priorTeacherQuizMarks += (Number(h.points) || 0);
-          else if (h.challengeType !== 'quiz') priorTeacherPoints += (Number(h.points) || 0);
-        }
+    const hist = db.studentHistory[effectiveSid] || [];
+    for (const h of hist) {
+      if (h.ownerId === teacher.id && !h.disconnected) {
+        if (h.challengeType === 'quiz' && h.corrected) priorTeacherQuizMarks += (Number(h.points) || 0);
+        else if (h.challengeType !== 'quiz') priorTeacherPoints += (Number(h.points) || 0);
       }
     }
-    db.teacherStudents[teacher.id][studentId] = {
-      studentId, accountId: user.id, name: cleanName,
+    db.teacherStudents[teacher.id][effectiveSid] = {
+      studentId: effectiveSid, accountId: user.id, name: cleanName,
       points: priorTeacherPoints, quizMarks: priorTeacherQuizMarks, joinedAt: Date.now()
     };
     saveDB();
     broadcastTeacher(teacher.id, 'roster_updated', {});
   }
-  linkStudentIdToUser(user, studentId);
-  recalculateStudentPoints(studentId);
-  res.json({ teacher: { teacherId: teacher.id, teacherName: teacher.name, teacherCode: teacher.teacherCode }, teachers: getStudentTeachers(studentId) });
+  recalculateStudentPoints(effectiveSid);
+  wss.clients.forEach(c => {
+    if (c.readyState === 1 && c.meta && c.meta.role === 'student' && (c.meta.userId === user.id || c.meta.studentId === effectiveSid)) {
+      sendWS(c, 'student_stats_updated', {});
+      sendWS(c, 'student_live_list', getLiveListForStudent(effectiveSid));
+    }
+  });
+  res.json({ teacher: { teacherId: teacher.id, teacherName: teacher.name, teacherCode: teacher.teacherCode }, teachers: getStudentTeachers(effectiveSid), primaryStudentId: effectiveSid });
 });
 
 app.get('/api/student/state', (req, res) => {
-  const sid = String(req.query.studentId || '');
   const user = getAuthUser(req);
   const signedIn = Boolean(user && user.role === 'student');
-  if (signedIn && sid) linkStudentIdToUser(user, sid);
+  const sid = resolveStudentId(user, req.query.studentId);
   const localPts = sid ? (db.studentStats[sid] || 0) : 0;
   const localQuizMarks = sid ? (db.studentQuizStats[sid] || 0) : 0;
   const totalPoints = signedIn ? Math.max(localPts, user.totalPoints || 0) : localPts;
   const totalQuizMarks = signedIn ? Math.max(localQuizMarks, user.totalQuizMarks || 0) : localQuizMarks;
-  res.json({ totalPoints, totalQuizMarks, teachers: (sid && signedIn) ? getStudentTeachers(sid) : [], signedIn });
+  res.json({
+    totalPoints,
+    totalQuizMarks,
+    teachers: (sid && signedIn) ? getStudentTeachers(sid) : [],
+    signedIn,
+    primaryStudentId: signedIn ? sid : null
+  });
 });
 
 app.get('/api/leaderboard', (req, res) => {
@@ -1765,7 +1920,7 @@ app.get('/api/leaderboard', (req, res) => {
   if (!teacherUser || teacherUser.role !== 'student') {
     return res.json({ mode: 'student', leaderboardType: mode, boards: [] });
   }
-  const sid = String(req.query.studentId || '');
+  const sid = resolveStudentId(teacherUser, req.query.studentId);
   const boards = [];
   for (const t of (sid ? getStudentTeachers(sid) : [])) {
     const roster = db.teacherStudents[t.teacherId] || {};
@@ -1799,7 +1954,7 @@ app.get('/api/leaderboard', (req, res) => {
 
 app.get('/api/history', (req, res) => {
   const user = getAuthUser(req);
-  const sid = String(req.query.studentId || '');
+  const rawSid = String(req.query.studentId || '');
   const typeFilter = req.query.type || 'all';
   const modeFilter = req.query.mode || 'all';
 
@@ -1812,18 +1967,18 @@ app.get('/api/history', (req, res) => {
   }
 
   if (user && user.role === 'teacher' && req.query.role !== 'student') {
-    const st = (db.teacherStudents[user.id] || {})[sid];
-    const blk = (db.teacherBlocked[user.id] || {})[sid];
-    const unreg = (db.teacherUnregistered[user.id] || {})[sid];
-    const list = (db.studentHistory[sid] || []).filter(h => h.ownerId === user.id && matches(h));
+    const st = (db.teacherStudents[user.id] || {})[rawSid];
+    const blk = (db.teacherBlocked[user.id] || {})[rawSid];
+    const unreg = (db.teacherUnregistered[user.id] || {})[rawSid];
+    const list = (db.studentHistory[rawSid] || []).filter(h => h.ownerId === user.id && matches(h));
     if (!st && !blk && !unreg && list.length === 0) return res.status(404).json({ error: 'Student not found in your roster.' });
     const accId = (st && st.accountId) || (blk && blk.accountId) || (unreg && unreg.accountId) || null;
     const studentUserObj = (accId && db.users.find(u => u.id === accId))
-      || db.users.find(u => u.role === 'student' && Array.isArray(u.studentIds) && u.studentIds.includes(sid));
+      || db.users.find(u => u.role === 'student' && (u.primaryStudentId === rawSid || (Array.isArray(u.studentIds) && u.studentIds.includes(rawSid))));
     const previousNames = (studentUserObj && Array.isArray(studentUserObj.nameHistory)) ? studentUserObj.nameHistory : [];
     const name = (studentUserObj && studentUserObj.name) || (st && st.name) || (blk && blk.name) || (unreg && unreg.name) || 'Student';
     return res.json({
-      viewerRole: 'teacher', studentId: sid, studentName: name,
+      viewerRole: 'teacher', studentId: rawSid, studentName: name,
       totalPoints: st ? (st.points || 0) : 0,
       totalQuizMarks: st ? (st.quizMarks || 0) : 0,
       isBlocked: Boolean(blk), previousNames, history: list
@@ -1831,10 +1986,10 @@ app.get('/api/history', (req, res) => {
   }
 
   const signedIn = Boolean(user && user.role === 'student');
-  if (signedIn && sid) linkStudentIdToUser(user, sid);
+  const sid = resolveStudentId(user, rawSid);
   const studentUserObj = signedIn
     ? user
-    : db.users.find(u => u.role === 'student' && Array.isArray(u.studentIds) && u.studentIds.includes(sid));
+    : db.users.find(u => u.role === 'student' && (u.primaryStudentId === sid || (Array.isArray(u.studentIds) && u.studentIds.includes(sid))));
   const previousNames = (studentUserObj && Array.isArray(studentUserObj.nameHistory)) ? studentUserObj.nameHistory : [];
   const name = (signedIn ? user.name : '') || String(req.query.studentName || 'Student');
   const allList = sid ? (db.studentHistory[sid] || []) : [];
@@ -1919,7 +2074,6 @@ function markStudentDisconnected(s, stId) {
   if (!s || !stId || !s.participants.has(stId)) return;
   const p = s.participants.get(stId);
   if (p.graceTimer) { clearTimeout(p.graceTimer); p.graceTimer = null; }
-  // If student already submitted quiz, never mark them as disconnected
   if (s.challengeType === 'quiz' && p.quizSubmitted) return;
   if (p.disconnected) return;
   p.disconnected = true;
@@ -2258,7 +2412,7 @@ function finishLiveSession(s) {
       challengeType: 'mcq',
       finishedAt, totalQuestions,
       participants: sorted.map(p => ({
-        id: p.id, name: p.name, rank: p.rank,
+        id: p.id, accountId: p.accountId || null, name: p.name, rank: p.rank,
         points: p.disconnected ? 0 : p.points, disconnected: Boolean(p.disconnected),
         correctCount: p.correctCount, totalQuestions, wrongQuestions: p.wrongQuestions
       }))
@@ -2471,10 +2625,10 @@ wss.on('connection', (ws, req) => {
       }
     } else if (type === 'register_student') {
       const usr = getUserByToken(payload && payload.token) || cookieUser;
+      const signedInStudent = (usr && usr.role === 'student') ? usr : null;
       ws.meta.role = 'student';
-      ws.meta.userId = (usr && usr.role === 'student') ? usr.id : null;
-      ws.meta.studentId = payload && payload.studentId ? String(payload.studentId) : null;
-      if (usr && usr.role === 'student' && ws.meta.studentId) linkStudentIdToUser(usr, ws.meta.studentId);
+      ws.meta.userId = signedInStudent ? signedInStudent.id : null;
+      ws.meta.studentId = resolveStudentId(signedInStudent, payload && payload.studentId);
       sendWS(ws, 'student_live_list', ws.meta.userId ? getLiveListForStudent(ws.meta.studentId) : []);
       for (const s of liveSessions.values()) {
         if (s.status !== 'finished' && s.participants.has(ws.meta.studentId)) {
@@ -2491,6 +2645,7 @@ wss.on('connection', (ws, req) => {
       const { studentId, name, sessionId, publicCode, accountId, token } = payload || {};
       const usr = getUserByToken(token) || cookieUser;
       const signedInStudent = (usr && usr.role === 'student') ? usr : null;
+      const effectiveSid = resolveStudentId(signedInStudent, studentId);
       const isVerified = Boolean(signedInStudent && signedInStudent.verified);
       const cleanName = String((signedInStudent ? signedInStudent.name : name) || '').trim().slice(0, 48);
       if (!cleanName) return sendWS(ws, 'error_msg', { message: 'Please enter your name.' });
@@ -2502,15 +2657,15 @@ wss.on('connection', (ws, req) => {
         if (!signedInStudent) return sendWS(ws, 'error_msg', { message: 'Temporary accounts can only join public games with a 6-digit code.' });
         s = liveSessions.get(sessionId);
         if (!s || s.status === 'finished') return sendWS(ws, 'error_msg', { message: 'This challenge is no longer live.' });
-        if (!s.isPublic && !getStudentTeachers(studentId).some(t => t.teacherId === s.ownerId) && !s.participants.has(studentId)) return sendWS(ws, 'error_msg', { message: 'You must register with this teacher first.' });
-        if (!s.isPublic && s.allowedStudentIds && !s.allowedStudentIds.has(studentId) && !s.participants.has(studentId)) return sendWS(ws, 'error_msg', { message: 'This challenge is broadcast to a specific group only.' });
+        if (!s.isPublic && !getStudentTeachers(effectiveSid).some(t => t.teacherId === s.ownerId) && !s.participants.has(effectiveSid)) return sendWS(ws, 'error_msg', { message: 'You must register with this teacher first.' });
+        if (!s.isPublic && s.allowedStudentIds && !s.allowedStudentIds.has(effectiveSid) && !s.participants.has(effectiveSid)) return sendWS(ws, 'error_msg', { message: 'This challenge is broadcast to a specific group only.' });
       }
       if (!s) return sendWS(ws, 'error_msg', { message: 'Challenge not found.' });
-      if (isBlockedByTeacher(s.ownerId, studentId, signedInStudent ? signedInStudent.id : accountId)) {
+      if (isBlockedByTeacher(s.ownerId, effectiveSid, signedInStudent ? signedInStudent.id : accountId)) {
         return sendWS(ws, 'error_msg', { message: 'You have been blocked by this teacher.' });
       }
 
-      const existing = s.participants.get(studentId);
+      const existing = s.participants.get(effectiveSid);
       const isQuiz = s.challengeType === 'quiz';
       if (!isQuiz) {
         if (existing && existing.disconnected && s.status !== 'lobby') {
@@ -2521,12 +2676,11 @@ wss.on('connection', (ws, req) => {
 
       ws.meta.role = 'student';
       ws.meta.userId = signedInStudent ? signedInStudent.id : null;
-      ws.meta.studentId = studentId;
+      ws.meta.studentId = effectiveSid;
       ws.meta.sessionId = s.sessionId;
-      if (signedInStudent && studentId) linkStudentIdToUser(signedInStudent, studentId);
       if (!existing) {
-        s.participants.set(studentId, {
-          id: studentId, accountId: (signedInStudent ? signedInStudent.id : null) || accountId || null,
+        s.participants.set(effectiveSid, {
+          id: effectiveSid, accountId: (signedInStudent ? signedInStudent.id : null) || accountId || null,
           verified: isVerified, name: cleanName, points: 0, prevPoints: 0,
           disconnected: false, graceTimer: null, correctCount: 0, wrongQuestions: [],
           quizDraftAnswers: {}, quizSubmitted: false,
@@ -2652,10 +2806,11 @@ wss.on('connection', (ws, req) => {
       const s = ws.meta.sessionId ? liveSessions.get(ws.meta.sessionId) : null;
       if (s) cancelLiveSession(s);
     } else if (type === 'chat_message') {
+      // Chats are intentionally NOT persisted or logged anywhere on disk or database
       const sid = ws.meta.sessionId;
       const s = sid ? liveSessions.get(sid) : null;
       if (!s || s.status === 'finished') return;
-      if (s.status === 'question' || s.status === 'double_anim') return;
+      if (s.challengeType !== 'quiz' && (s.status === 'question' || s.status === 'double_anim')) return;
       const isTeacher = ws.meta.role === 'teacher' || ws.meta.role === 'host';
       if (!isTeacher) {
         const p = s.participants.get(ws.meta.studentId);
