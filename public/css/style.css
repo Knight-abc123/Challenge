@@ -164,10 +164,18 @@ button, input, select, textarea { font-family: inherit; touch-action: manipulati
   box-shadow: var(--shadow-sm);
 }
 .nav-pills::-webkit-scrollbar { display: none; }
-.nav-pills.nav-pills-full { width: 100%; display: flex; }
-.nav-pills.nav-pills-full .nav-pill { flex: 1 1 0; text-align: center; padding: 0.48rem 0.5rem; }
-@media (max-width: 420px) {
-  .nav-pills.nav-pills-full .nav-pill { flex: 1 0 auto; padding: 0.45rem 0.65rem; font-size: 0.8rem; }
+.nav-pills.nav-pills-full {
+  width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.2rem;
+  overflow: hidden; padding: 0.25rem;
+}
+.nav-pills.nav-pills-full .nav-pill {
+  flex: none; text-align: center; padding: 0.48rem 0.2rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: clamp(0.72rem, 1.8vw, 0.86rem); width: 100%;
+}
+@media (max-width: 480px) {
+  .nav-pills.nav-pills-full .nav-pill { padding: 0.42rem 0.15rem; font-size: 0.72rem; }
+}
 }
 .nav-glide-indicator {
   position: absolute; top: 0; left: 0; border-radius: var(--radius-pill); background: var(--accent);

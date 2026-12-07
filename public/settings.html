@@ -6,7 +6,7 @@
   <title>Settings</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();</script>
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=18" />
+  <link rel="stylesheet" href="/css/style.css?v=19" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -19,7 +19,7 @@
       </div>
       <div class="top-actions">
         <a id="settingsSelfBtn" href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
       </div>
     </div>
@@ -59,7 +59,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=18"></script>
+  <script src="/js/common.js?v=19"></script>
   <script>
     initDisplayControls();
     const params = new URLSearchParams(location.search);
@@ -71,7 +71,17 @@
     document.getElementById('settingsHomeBtn').href = isStudentMode ? '/student' : '/challenges';
     document.getElementById('settingsSelfBtn').href = isStudentMode ? '/settings?role=student' : '/settings';
 
+    function getOrCreateStudentId() {
+      let sid = localStorage.getItem('studentId');
+      if (!sid) {
+        sid = `st_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+        localStorage.setItem('studentId', sid);
+      }
+      return sid;
+    }
+
     document.getElementById('cancelDeleteAcctBtn').addEventListener('click', () => deleteModal.classList.remove('open'));
+    deleteModal.addEventListener('click', e => { if (e.target === deleteModal) deleteModal.classList.remove('open'); });
     document.getElementById('confirmDeleteAcctBtn').addEventListener('click', async () => {
       await fetch('/api/auth/account', {
         method: 'DELETE',
@@ -79,8 +89,85 @@
         body: JSON.stringify({ studentId: localStorage.getItem('studentId') || '' })
       });
       localStorage.clear();
-      window.location.href = '/auth';
+      window.location.href = isStudentMode ? '/auth?role=student' : '/auth';
     });
+
+    function renderAccountSection(role) {
+      if (currentUser) {
+        return `
+          <section class="panel-card">
+            <div class="panel-title-row">
+              <h2 class="panel-title">Account</h2>
+              <span class="badge">${currentUser.verified ? 'Verified Account &#10003;' : 'Unverified'}</span>
+            </div>
+            <p style="margin:0 0 0.4rem;font-size:1.05rem;"><strong>${escapeHtml(currentUser.name)}</strong></p>
+            <p style="margin:0 0 0.65rem;font-size:0.86rem;color:var(--text-secondary);">${escapeHtml(currentUser.email)} &bull; ${escapeHtml(currentUser.provider || 'email')}</p>
+            ${currentUser.teacherCode ? `
+              <div style="margin:0.65rem 0 0.9rem;">
+                <span class="field-label">Your Unique 16-Character Teacher ID:</span>
+                <div class="link-copy-box" style="margin:0.25rem 0;">
+                  <input id="settingsTeacherCode" type="text" readonly value="${escapeHtml(currentUser.teacherCode)}" style="font-weight:700;letter-spacing:0.06em;" />
+                  <button id="copyTeacherCodeBtn" type="button" class="btn btn-primary btn-sm">Copy</button>
+                </div>
+              </div>
+            ` : ''}
+            <div style="display:flex;gap:0.65rem;flex-wrap:wrap;margin-top:0.9rem;">
+              <button id="logoutBtn" type="button" class="btn btn-secondary btn-sm">Log Out</button>
+              <button id="openDeleteModalBtn" type="button" class="btn btn-secondary btn-sm" style="color:#ef4444;border-color:rgba(239,68,68,0.4);">Delete Account</button>
+            </div>
+          </section>
+        `;
+      }
+
+      if (role === 'student') {
+        const returnUrl = '/student';
+        const sidParam = `&studentId=${encodeURIComponent(getOrCreateStudentId())}`;
+        return `
+          <section class="panel-card">
+            <div class="panel-title-row">
+              <h2 class="panel-title">Account (Optional)</h2>
+              <span class="badge">Sync Points</span>
+            </div>
+            <p style="margin:0 0 1rem;font-size:0.84rem;color:var(--text-secondary);">
+              Sign up or log in to sync your MCQ points, quiz marks, and teacher team connections across devices.
+            </p>
+            <div id="stAccError" class="error-msg-box" style="display:none;"></div>
+            <div id="stAccFormBody">
+              <div class="auth-tabs" style="margin-bottom:0.9rem;">
+                <button id="stTabSignup" type="button" class="auth-tab active">Sign Up</button>
+                <button id="stTabLogin" type="button" class="auth-tab">Log In</button>
+              </div>
+              <div id="stAccNameWrap" style="margin-bottom:0.65rem;">
+                <label class="field-label" for="stAccName">Full Name</label>
+                <input id="stAccName" type="text" class="input-box" value="${escapeHtml(localStorage.getItem('studentName') || '')}" placeholder="Your name" />
+              </div>
+              <div style="margin-bottom:0.65rem;">
+                <label class="field-label" for="stAccEmail">Email</label>
+                <input id="stAccEmail" type="email" class="input-box" placeholder="student@example.com" />
+              </div>
+              <div style="margin-bottom:0.75rem;">
+                <label class="field-label" for="stAccPass">Password</label>
+                <input id="stAccPass" type="password" class="input-box" placeholder="Minimum 6 characters" />
+              </div>
+              <button id="stAccSubmit" type="button" class="btn btn-primary" style="width:100%;">Sign Up</button>
+              <div class="divider-or">or continue with</div>
+              <div class="oauth-stack">
+                <a id="stGoogleLink" href="/api/auth/oauth/google?role=student&mode=signup&returnTo=${encodeURIComponent(returnUrl)}${sidParam}" class="oauth-btn">
+                  <span class="oauth-icon">${ICONS.google}</span><span id="stGoogleLabel">Sign up with Google</span>
+                </a>
+                <a id="stGithubLink" href="/api/auth/oauth/github?role=student&mode=signup&returnTo=${encodeURIComponent(returnUrl)}${sidParam}" class="oauth-btn">
+                  <span class="oauth-icon">${ICONS.github}</span><span id="stGithubLabel">Sign up with GitHub</span>
+                </a>
+              </div>
+            </div>
+            <div style="margin-top:1.25rem;padding-top:0.75rem;border-top:1px solid var(--border);text-align:right;">
+              <button id="deleteLocalStudentBtn" type="button" class="btn btn-secondary btn-sm" style="color:#ef4444;border-color:rgba(239,68,68,0.4);">Reset Temporary Account</button>
+            </div>
+          </section>
+        `;
+      }
+      return '';
+    }
 
     function renderMascotToggleCard() {
       const isMascotHidden = localStorage.getItem('hideMascot') === '1';
@@ -157,31 +244,55 @@
       const authData = await fetchAuthState();
       currentUser = authData.user;
       const stName = (currentUser && currentUser.name) || localStorage.getItem('studentName') || '';
+      const canEditName = currentUser && (!isStudentMode || currentUser.verified);
 
       stage.innerHTML = `
+        ${renderAccountSection(isStudentMode ? 'student' : 'teacher')}
         <section class="panel-card">
           <div class="panel-title-row">
-            <h2 class="panel-title">${isStudentMode ? 'Student Profile' : 'Teacher Profile'}</h2>
-            <span class="badge">${currentUser && currentUser.verified ? 'Verified Account' : 'Guest'}</span>
+            <h2 class="panel-title">${isStudentMode ? 'Student Name' : 'Profile Name'}</h2>
+            <span class="badge">${canEditName ? 'Editable' : 'Locked'}</span>
           </div>
           <label class="field-label" for="displayNameInput">Display Name</label>
           <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
-            <input id="displayNameInput" type="text" class="input-box" style="flex:1;" value="${escapeHtml(stName)}" ${(!currentUser || (isStudentMode && !currentUser.verified)) ? 'readonly' : ''} />
-            ${(currentUser && (!isStudentMode || currentUser.verified)) ? '<button id="saveNameBtn" type="button" class="btn btn-primary">Save Name</button>' : ''}
+            <input id="displayNameInput" type="text" class="input-box" style="flex:1;" value="${escapeHtml(stName)}" ${canEditName ? '' : 'readonly'} />
+            ${canEditName ? '<button id="saveNameBtn" type="button" class="btn btn-primary">Save Name</button>' : ''}
           </div>
-          ${(!currentUser || (isStudentMode && !currentUser.verified)) ? '<p style="margin:0.5rem 0 0;font-size:0.76rem;color:var(--text-muted);">Sign up or verify your email to edit your display name directly.</p>' : ''}
+          ${!canEditName ? '<p style="margin:0.5rem 0 0;font-size:0.76rem;color:var(--text-muted);">Verify your email to customize your display name anytime.</p>' : ''}
         </section>
         ${renderMascotToggleCard()}
         ${renderThemeCard()}
         ${renderNotificationsToggleCard()}
-        <section class="panel-card" style="text-align:right;">
-          <button id="openDeleteModalBtn" type="button" class="btn btn-secondary btn-sm" style="color:#ef4444;border-color:rgba(239,68,68,0.4);">
-            Delete Account Data
-          </button>
-        </section>
       `;
 
-      document.getElementById('openDeleteModalBtn').addEventListener('click', () => deleteModal.classList.add('open'));
+      initPasswordToggles(stage);
+
+      const copyBtn = document.getElementById('copyTeacherCodeBtn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+          const inp = document.getElementById('settingsTeacherCode');
+          inp.select();
+          try { await navigator.clipboard.writeText(inp.value); } catch { document.execCommand('copy'); }
+          showToast('16-character Teacher ID copied!');
+        });
+      }
+
+      const logoutBtn = document.getElementById('logoutBtn');
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', async () => {
+          await fetch('/api/auth/logout', { method: 'POST', headers: authHeaders() });
+          localStorage.removeItem('authToken');
+          localStorage.removeItem('cachedTeacher');
+          localStorage.removeItem('studentAuthMode');
+          window.location.replace(isStudentMode ? '/student' : '/auth');
+        });
+      }
+
+      const openDelBtn = document.getElementById('openDeleteModalBtn');
+      if (openDelBtn) openDelBtn.addEventListener('click', () => deleteModal.classList.add('open'));
+
+      const delLocalBtn = document.getElementById('deleteLocalStudentBtn');
+      if (delLocalBtn) delLocalBtn.addEventListener('click', () => deleteModal.classList.add('open'));
 
       const saveBtn = document.getElementById('saveNameBtn');
       if (saveBtn) {
@@ -201,6 +312,56 @@
             const d = await res.json();
             showToast(d.error || 'Could not update name', true);
           }
+        });
+      }
+
+      const stTabSignup = document.getElementById('stTabSignup');
+      const stTabLogin = document.getElementById('stTabLogin');
+      const stAccSubmit = document.getElementById('stAccSubmit');
+      if (stTabSignup && stTabLogin && stAccSubmit) {
+        let accMode = 'signup';
+        const returnUrl = '/student';
+        const sidParam = `&studentId=${encodeURIComponent(getOrCreateStudentId())}`;
+        const setAccMode = m => {
+          accMode = m;
+          document.getElementById('stAccError').style.display = 'none';
+          stTabSignup.classList.toggle('active', m === 'signup');
+          stTabLogin.classList.toggle('active', m === 'login');
+          document.getElementById('stAccNameWrap').style.display = m === 'signup' ? 'block' : 'none';
+          stAccSubmit.textContent = m === 'signup' ? 'Sign Up' : 'Log In';
+          document.getElementById('stGoogleLabel').textContent = m === 'signup' ? 'Sign up with Google' : 'Log in with Google';
+          document.getElementById('stGithubLabel').textContent = m === 'signup' ? 'Sign up with GitHub' : 'Log in with GitHub';
+          document.getElementById('stGoogleLink').href = `/api/auth/oauth/google?role=student&mode=${m}&returnTo=${encodeURIComponent(returnUrl)}${sidParam}`;
+          document.getElementById('stGithubLink').href = `/api/auth/oauth/github?role=student&mode=${m}&returnTo=${encodeURIComponent(returnUrl)}${sidParam}`;
+        };
+        stTabSignup.addEventListener('click', () => setAccMode('signup'));
+        stTabLogin.addEventListener('click', () => setAccMode('login'));
+        stAccSubmit.addEventListener('click', async () => {
+          const errBox = document.getElementById('stAccError');
+          errBox.style.display = 'none';
+          const emailVal = document.getElementById('stAccEmail').value.trim();
+          const body = accMode === 'signup'
+            ? { name: document.getElementById('stAccName').value.trim(), email: emailVal, password: document.getElementById('stAccPass').value, role: 'student', studentId: getOrCreateStudentId() }
+            : { email: emailVal, password: document.getElementById('stAccPass').value, role: 'student' };
+          const res = await fetch(accMode === 'signup' ? '/api/auth/signup' : '/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+          const d = await res.json();
+          if (d.needsVerification) {
+            showToast(d.message || 'Verification link sent to your email.');
+            return;
+          }
+          if (!res.ok) {
+            errBox.textContent = d.error || 'Authentication failed';
+            errBox.style.display = 'block';
+            return;
+          }
+          if (d.token) localStorage.setItem('authToken', d.token);
+          localStorage.setItem('studentAuthMode', 'account');
+          if (d.user && d.user.name) localStorage.setItem('studentName', d.user.name);
+          window.location.replace('/student');
         });
       }
 

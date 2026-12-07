@@ -316,37 +316,25 @@ function isBlockedByTeacher(teacherId, studentId, accountId) {
   return false;
 }
 
-// Automated Text Evaluation & Grading Engine
 function gradeWrittenAnswer(studentText, modelAnswer, maxMarks) {
   const sClean = String(studentText || '').trim().toLowerCase();
   const mClean = String(modelAnswer || '').trim().toLowerCase();
   const marks = Math.max(1, Number(maxMarks) || 1);
   if (!sClean || !mClean) return { earned: 0, percentage: 0, feedback: 'No answer provided.' };
-
-  if (sClean === mClean) {
-    return { earned: marks, percentage: 100, feedback: 'Exact match with model answer.' };
-  }
+  if (sClean === mClean) return { earned: marks, percentage: 100, feedback: 'Exact match with model answer.' };
 
   const stopWords = new Set(['the','a','an','is','are','was','were','in','on','at','to','for','of','and','or','with','as','by','that','it','this']);
   const getTokens = str => str.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !stopWords.has(w));
-
   const sTokens = getTokens(sClean);
   const mTokens = getTokens(mClean);
+  if (mTokens.length === 0) return { earned: marks, percentage: 100, feedback: 'Good response.' };
 
-  if (mTokens.length === 0) {
-    return { earned: marks, percentage: 100, feedback: 'Good response.' };
-  }
-
-  // Measure keyword/concept coverage
   let matched = 0;
   for (const mt of mTokens) {
-    if (sTokens.some(st => st === mt || st.includes(mt) || mt.includes(st))) {
-      matched++;
-    }
+    if (sTokens.some(st => st === mt || st.includes(mt) || mt.includes(st))) matched++;
   }
-
   const coverage = matched / mTokens.length;
-  // Compute n-gram / bigram overlap for structural similarity
+
   const getBigrams = str => {
     const bg = new Set();
     for (let i = 0; i < str.length - 1; i++) bg.add(str.slice(i, i + 2));
@@ -657,6 +645,115 @@ app.put('/api/auth/profile', (req, res) => {
   res.json({ user: sanitizeUser(user) });
 });
 
+// OAuth System
+const oauthStates = new Map();
+
+function finishOAuthLogin(req, res, { provider, providerId, email, name, role, mode, returnTo, studentId, isApp }) {
+  const cleanEmail = String(email || `${provider}_${providerId}@oauth.local`).trim().toLowerCase();
+  const cleanSid = studentId ? String(studentId).trim() : '';
+  let user = db.users.find(u => ((u.provider === provider && u.providerId === providerId) || u.email === cleanEmail) && u.role === role);
+  if (!user && mode === 'login') {
+    const errBase = `/auth?role=${encodeURIComponent(role)}&mode=login`;
+    return res.redirect(`${errBase}&error=${encodeURIComponent("User doesn't exist")}`);
+  }
+  if (!user) {
+    user = {
+      id: genId('usr'), name: String(name || cleanEmail.split('@')[0] || 'User').trim(),
+      email: cleanEmail, role: role === 'student' ? 'student' : 'teacher',
+      provider, providerId, verified: true,
+      teacherCode: role === 'teacher' ? generateUniqueTeacherCode() : null,
+      studentIds: (role === 'student' && cleanSid) ? [cleanSid] : [],
+      nameHistory: [],
+      totalPoints: (role === 'student' && cleanSid) ? (db.studentStats[cleanSid] || 0) : 0,
+      totalQuizMarks: (role === 'student' && cleanSid) ? (db.studentQuizStats[cleanSid] || 0) : 0,
+      createdAt: Date.now()
+    };
+    db.users.push(user);
+  } else {
+    user.verified = true;
+    if (!user.providerId) user.providerId = providerId;
+    if (user.role === 'teacher' && !user.teacherCode) user.teacherCode = generateUniqueTeacherCode();
+    if (user.role === 'student' && cleanSid) {
+      if (!Array.isArray(user.studentIds)) user.studentIds = [];
+      if (!user.studentIds.includes(cleanSid)) {
+        user.studentIds.push(cleanSid);
+        user.totalPoints = Math.max(user.totalPoints || 0, db.studentStats[cleanSid] || 0);
+        user.totalQuizMarks = Math.max(user.totalQuizMarks || 0, db.studentQuizStats[cleanSid] || 0);
+      }
+    }
+  }
+  const token = createSessionForUser(res, user);
+  const dest = returnTo || (user.role === 'student' ? '/student' : '/challenges');
+  if (isApp) {
+    const deepUrl = `challengesapp://auth?token=${encodeURIComponent(token)}&role=${encodeURIComponent(user.role)}&name=${encodeURIComponent(user.name)}&dest=${encodeURIComponent(dest)}`;
+    return res.send(`<html><body style="font-family:sans-serif;text-align:center;padding:50px;"><h2>Signed in!</h2><p>Returning to Challenge app...</p><a href="${deepUrl}" style="display:inline-block;padding:12px 24px;background:#09090b;color:#fff;border-radius:999px;text-decoration:none;font-weight:700;">Open App</a><script>window.location.href=${JSON.stringify(deepUrl)};</script></body></html>`);
+  }
+  res.send(`<html><body><script>localStorage.setItem('authToken',${JSON.stringify(token)});localStorage.setItem('hasLoggedInBefore','true');localStorage.setItem('lastRole',${JSON.stringify(user.role)});${user.role==='student'?`localStorage.setItem('studentAuthMode','account');localStorage.setItem('studentName',${JSON.stringify(user.name)});`:''}window.location.replace(${JSON.stringify(dest)});</script></body></html>`);
+}
+
+app.get('/api/auth/oauth/:provider', (req, res) => {
+  const provider = req.params.provider;
+  const role = req.query.role === 'student' ? 'student' : 'teacher';
+  const mode = req.query.mode === 'signup' ? 'signup' : 'login';
+  const returnTo = req.query.returnTo || (role === 'student' ? '/student' : '/challenges');
+  const studentId = req.query.studentId ? String(req.query.studentId) : '';
+  const isApp = req.query.app === '1';
+  const state = crypto.randomBytes(16).toString('hex');
+  oauthStates.set(state, { role, mode, returnTo, studentId, isApp, createdAt: Date.now() });
+  const baseUrl = getBaseUrl(req);
+  if (provider === 'google') {
+    if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+      return res.status(400).send('<html><body style="font-family:sans-serif;padding:40px;text-align:center;"><h2>Google OAuth Not Configured</h2><p>GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are not set in .env</p><a href="/auth">Back</a></body></html>');
+    }
+    return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(process.env.GOOGLE_CLIENT_ID)}&redirect_uri=${encodeURIComponent(baseUrl + '/api/auth/oauth/google/callback')}&response_type=code&scope=${encodeURIComponent('openid email profile')}&state=${state}`);
+  }
+  if (provider === 'github') {
+    if (!process.env.GITHUB_CLIENT_ID || !process.env.GITHUB_CLIENT_SECRET) {
+      return res.status(400).send('<html><body style="font-family:sans-serif;padding:40px;text-align:center;"><h2>GitHub OAuth Not Configured</h2><p>GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET are not set in .env</p><a href="/auth">Back</a></body></html>');
+    }
+    return res.redirect(`https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(process.env.GITHUB_CLIENT_ID)}&redirect_uri=${encodeURIComponent(baseUrl + '/api/auth/oauth/github/callback')}&scope=${encodeURIComponent('read:user user:email')}&state=${state}`);
+  }
+  res.status(404).send('Unknown OAuth provider');
+});
+
+app.get('/api/auth/oauth/google/callback', async (req, res) => {
+  const { code, state } = req.query;
+  const meta = oauthStates.get(state) || { role: 'teacher', mode: 'login', returnTo: '/challenges', studentId: '', isApp: false };
+  oauthStates.delete(state);
+  try {
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code, client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET, redirect_uri: `${getBaseUrl(req)}/api/auth/oauth/google/callback`, grant_type: 'authorization_code' })
+    });
+    const tokenJson = await tokenRes.json();
+    const userRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', { headers: { Authorization: `Bearer ${tokenJson.access_token}` } });
+    const info = await userRes.json();
+    finishOAuthLogin(req, res, { provider: 'google', providerId: String(info.id), email: info.email, name: info.name, role: meta.role, mode: meta.mode, returnTo: meta.returnTo, studentId: meta.studentId, isApp: meta.isApp });
+  } catch (err) { res.status(500).send('Google login failed: ' + err.message); }
+});
+
+app.get('/api/auth/oauth/github/callback', async (req, res) => {
+  const { code, state } = req.query;
+  const meta = oauthStates.get(state) || { role: 'teacher', mode: 'login', returnTo: '/challenges', studentId: '', isApp: false };
+  oauthStates.delete(state);
+  try {
+    const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_id: process.env.GITHUB_CLIENT_ID, client_secret: process.env.GITHUB_CLIENT_SECRET, code })
+    });
+    const tokenJson = await tokenRes.json();
+    const ghHeaders = { Authorization: `Bearer ${tokenJson.access_token}`, 'User-Agent': 'kahoot-clone' };
+    const info = await (await fetch('https://api.github.com/user', { headers: ghHeaders })).json();
+    let email = info.email;
+    if (!email) {
+      const emails = await (await fetch('https://api.github.com/user/emails', { headers: ghHeaders })).json();
+      const primary = Array.isArray(emails) ? (emails.find(e => e.primary) || emails[0]) : null;
+      if (primary) email = primary.email;
+    }
+    finishOAuthLogin(req, res, { provider: 'github', providerId: String(info.id), email, name: info.name || info.login, role: meta.role, mode: meta.mode, returnTo: meta.returnTo, studentId: meta.studentId, isApp: meta.isApp });
+  } catch (err) { res.status(500).send('GitHub login failed: ' + err.message); }
+});
+
 // Challenges API
 app.get('/api/challenges', (req, res) => {
   const user = requireTeacher(req, res);
@@ -820,7 +917,6 @@ app.delete('/api/deleted', (req, res) => {
   res.json({ ok: true });
 });
 
-// Notifications API
 app.get('/api/notifications', (req, res) => {
   const sid = req.query.studentId ? String(req.query.studentId) : null;
   if (sid) return res.json({ notifications: db.notifications.filter(n => Array.isArray(n.participantIds) && n.participantIds.includes(sid)) });
@@ -993,7 +1089,6 @@ app.get('/api/results/:challengeId', (req, res) => {
   res.json({ ...result, studentOnly: false });
 });
 
-// Teacher & Student Leaderboard & History
 app.get('/api/teacher/roster', (req, res) => {
   const user = requireTeacher(req, res);
   if (!user) return;
@@ -1229,8 +1324,8 @@ app.get('/api/leaderboard', (req, res) => {
 app.get('/api/history', (req, res) => {
   const user = getAuthUser(req);
   const sid = String(req.query.studentId || '');
-  const typeFilter = req.query.type || 'all'; // 'mcq', 'quiz', 'all'
-  const modeFilter = req.query.mode || 'all'; // 'live', 'solo', 'all'
+  const typeFilter = req.query.type || 'all';
+  const modeFilter = req.query.mode || 'all';
 
   function matches(h) {
     const hType = h.challengeType === 'quiz' ? 'quiz' : 'mcq';
@@ -1634,6 +1729,21 @@ function finishLiveSession(s) {
   syncAllLiveSummaries();
 }
 
+app.get('/api/live', (req, res) => {
+  const user = getAuthUser(req);
+  res.json({
+    live: (user && user.role === 'teacher') ? summarizeSession(getTeacherSession(user.id)) : null,
+    groups: (user && user.role === 'teacher') ? (db.teacherGroups[user.id] || []) : []
+  });
+});
+
+function generateUnique6DigitCode() {
+  let code = '';
+  do { code = String(crypto.randomInt(100000, 1000000)); }
+  while (Array.from(liveSessions.values()).some(s => s.isPublic && s.publicCode === code));
+  return code;
+}
+
 app.post('/api/live/start', (req, res) => {
   const user = requireTeacher(req, res);
   if (!user) return;
@@ -2018,7 +2128,7 @@ let lastHostNextAt = 0;
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('\n==================================================');
-  console.log('  Challenges & Full Quizzes Platform Running');
+  console.log('  Challenges Platform Running with OAuth & Full Quizzes');
   console.log(`  Local: http://localhost:${PORT}/challenges`);
   console.log('==================================================\n');
 });
