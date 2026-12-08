@@ -31,16 +31,30 @@ jobs:
         run: gradle -p android-app assembleRelease -PVERSION_CODE=${{ github.run_number }} -PVERSION_NAME="1.13.${{ github.run_number }}"
 
       - name: Sign & Align APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
           BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
           echo "Using Build Tools from $BUILD_TOOLS_DIR"
 
-          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\r\n ' | base64 -d > release.keystore
-            KS_PASS="${{ secrets.KEYSTORE_PASS }}"
-            KEY_ALIAS="${{ secrets.KEY_ALIAS }}"
-            KEY_PASS="${{ secrets.KEY_PASS }}"
+          node -e '
+          const fs = require("fs");
+          const b64 = (process.env.KEYSTORE_BASE64 || "").replace(/\s+/g, "");
+          if (b64.length > 100) {
+            fs.writeFileSync("release.keystore", Buffer.from(b64, "base64"));
+            console.log("Decoded release.keystore successfully (" + fs.statSync("release.keystore").size + " bytes)");
+          }
+          '
+
+          if [ -f "release.keystore" ]; then
+            KS_PASS="${KEYSTORE_PASS}"
+            KEY_ALIAS="${KEY_ALIAS}"
+            KEY_PASS="${KEY_PASS}"
           else
+            echo "KEYSTORE_BASE64 secret not found or invalid; generating fallback keystore"
             keytool -genkey -v -keystore release.keystore -alias challenge -keyalg RSA -keysize 2048 -validity 10000 -storepass android123 -keypass android123 -dname "CN=Challenge,O=Knight,C=US"
             KS_PASS="android123"
             KEY_ALIAS="challenge"
