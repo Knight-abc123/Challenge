@@ -288,8 +288,6 @@ public class MainActivity extends Activity {
 
     private class AndroidBridge {
         @JavascriptInterface
-        
-        @JavascriptInterface
         public void setMaterialYouEnabled(boolean enabled) {
             if (Build.VERSION.SDK_INT < 31) return;
             runOnUiThread(() -> {
@@ -322,6 +320,7 @@ public class MainActivity extends Activity {
             });
         }
 
+        @JavascriptInterface
         public boolean isMaterialYouSupported() {
             return Build.VERSION.SDK_INT >= 31;
         }
