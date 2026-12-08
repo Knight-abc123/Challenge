@@ -70,10 +70,19 @@ function getMaterialYouPref() {
   return localStorage.getItem("materialYouPref") === "1";
 }
 
+function syncMaterialYouIcon(val) {
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.setMaterialYouEnabled === "function") {
+      window.AndroidBridge.setMaterialYouEnabled(Boolean(val));
+    }
+  } catch {}
+}
+
 function setMaterialYouPref(enabled) {
   const val = Boolean(enabled);
   localStorage.setItem("materialYouPref", val ? "1" : "0");
   applyTheme();
+  syncMaterialYouIcon(val);
   syncPreferencesToServer({ materialYouPref: val });
 }
 
@@ -158,7 +167,10 @@ function updateFooterContrastLabel() {
 }
 
 applyTheme();
-document.addEventListener('DOMContentLoaded', () => syncSystemBars(resolveEffectiveTheme(), getContrastPref()));
+document.addEventListener('DOMContentLoaded', () => {
+  syncSystemBars(resolveEffectiveTheme(), getContrastPref(), applyMaterialYouColors());
+  syncMaterialYouIcon(getMaterialYouPref());
+});
 if ((navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || (navigator.deviceMemory && navigator.deviceMemory <= 4)) {
   document.documentElement.classList.add('low-end');
 }

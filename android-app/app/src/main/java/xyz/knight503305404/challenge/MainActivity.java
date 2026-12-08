@@ -3,6 +3,7 @@ package xyz.knight503305404.challenge;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -287,6 +288,40 @@ public class MainActivity extends Activity {
 
     private class AndroidBridge {
         @JavascriptInterface
+        
+        @JavascriptInterface
+        public void setMaterialYouEnabled(boolean enabled) {
+            if (Build.VERSION.SDK_INT < 31) return;
+            runOnUiThread(() -> {
+                try {
+                    PackageManager pm = getPackageManager();
+                    String pkg = getPackageName();
+                    ComponentName defaultAlias = new ComponentName(pkg, pkg + ".MainActivityDefault");
+                    ComponentName myAlias = new ComponentName(pkg, pkg + ".MainActivityMaterialYou");
+
+                    int defState = pm.getComponentEnabledSetting(defaultAlias);
+                    int myState = pm.getComponentEnabledSetting(myAlias);
+                    boolean currentlyMy = (myState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+                            && (defState == PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
+                    if (currentlyMy == enabled) return;
+
+                    ComponentName toEnable = enabled ? myAlias : defaultAlias;
+                    ComponentName toDisable = enabled ? defaultAlias : myAlias;
+
+                    pm.setComponentEnabledSetting(
+                            toEnable,
+                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                            PackageManager.DONT_KILL_APP
+                    );
+                    pm.setComponentEnabledSetting(
+                            toDisable,
+                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                            PackageManager.DONT_KILL_APP
+                    );
+                } catch (Exception ignored) {}
+            });
+        }
+
         public boolean isMaterialYouSupported() {
             return Build.VERSION.SDK_INT >= 31;
         }

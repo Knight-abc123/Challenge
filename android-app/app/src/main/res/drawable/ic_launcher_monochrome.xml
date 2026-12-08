@@ -4,16 +4,6 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer head circle -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M54,23.5 A22,22 0 1,0 54,67.5 A22,22 0 1,0 54,23.5 Z" />
-    <!-- Center head cutout -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M54,35.5 A10,10 0 1,0 54,55.5 A10,10 0 1,0 54,35.5 Z" />
-    <!-- Rounded lower body -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M40.5,56 H67.5 A6,6 0 0,1 73.5,62 V76 A6,6 0 0,1 67.5,82 H40.5 A6,6 0 0,1 34.5,76 V62 A6,6 0 0,1 40.5,56 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M36.72,48.24 A17.28,17.28 0 1,0 71.28,48.24 A17.28,17.28 0 1,0 36.72,48.24 Z M46.22,48.24 A7.78,7.78 0 1,0 61.78,48.24 A7.78,7.78 0 1,0 46.22,48.24 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M47.88,56.16 H60.12 A4.32,4.32 0 0,1 64.44,60.48 V71.28 A4.32,4.32 0 0,1 60.12,75.6 H47.88 A4.32,4.32 0 0,1 43.56,71.28 V60.48 A4.32,4.32 0 0,1 47.88,56.16 Z M50.76,65.16 H57.24 A0.72,0.72 0 0,1 57.96,65.88 V69.84 A0.72,0.72 0 0,1 57.24,70.56 H50.76 A0.72,0.72 0 0,1 50.04,69.84 V65.88 A0.72,0.72 0 0,1 50.76,65.16 Z" />
 </vector>
