@@ -207,7 +207,7 @@ function applySyncedPreferences(prefs) {
       applyDisplayScale(s, false);
     }
   }
-  if (prefs.hideMascot !== undefined) localStorage.setItem('hideMascot', prefs.hideMascot ? '1' : '0');
+  if (prefs.hideMascot !== undefined) { localStorage.setItem('hideMascot', prefs.hideMascot ? '1' : '0'); if (window.__mascot && window.__mascot.refreshVisibility) window.__mascot.refreshVisibility(); }
   if (prefs.disableNoorAi !== undefined) {
     localStorage.setItem('disableNoorAi', prefs.disableNoorAi ? '1' : '0');
     if (window.__noorAi) window.__noorAi.refreshVisibility();
@@ -616,7 +616,7 @@ function initMascotCompanion() {
   mascotEl.innerHTML = '<div class="mascot-avatar" id="mascotAvatar" role="button" tabindex="0" aria-label="NOOR-O companion"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 15 C28 15 20 32 20 54 C20 74 32 85 50 85 C68 85 80 74 80 54 C80 32 72 15 50 15 Z" fill="#ffffff" stroke="#09090b" stroke-width="5"/><circle cx="38" cy="48" r="5" fill="#09090b"/><circle cx="62" cy="48" r="5" fill="#09090b"/><circle cx="40" cy="46" r="1.5" fill="#ffffff"/><circle cx="64" cy="46" r="1.5" fill="#ffffff"/><path d="M46 58 Q50 63 54 58" stroke="#09090b" stroke-width="4" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/><ellipse cx="68" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/></svg></div><div class="mascot-bubble" id="mascotBubble"><span id="mascotText"></span></div>';
   document.body.appendChild(mascotEl);
   const avatar = document.getElementById('mascotAvatar'), bubble = document.getElementById('mascotBubble'), textEl = document.getElementById('mascotText');
-  let bubbleTimer = null, hopTimer = null, sessionActive = false, lastMsg = '', lastMsgAt = 0;
+  let bubbleTimer = null, hopTimer = null, sessionActive = false, hostMode = false, lastMsg = '', lastMsgAt = 0;
   const seenKeys = new Set(), lastPicked = {};
   const POOLS = {
     lobby: ['Warming up! Stay sharp.', 'Lock in—it\'s almost go time!', 'Take a breath, you\'ve got this!', 'Ready to climb to #1?'],
@@ -631,17 +631,31 @@ function initMascotCompanion() {
     end_great: ['Phenomenal work! What a performance!', 'Crushed it! Elite accuracy!', 'Masterclass! GG!', 'Unbelievable run—be proud of that score!'],
     end_good: ['Solid effort! Close to perfection!', 'Nice job! One step closer to 100%!', 'Good game—keep building on it!'],
     end_try: ['Good try! Review your misses and bounce back stronger!', 'Every round teaches something—next match is yours!', 'Keep practicing—your comeback starts next game!'],
-    tap: ['You\'ve got this!', 'Stay locked in!', 'Believe in the comeback!', 'Fast fingers win rounds!', 'Focus beats luck!']
+    tap: ['You\'ve got this!', 'Stay locked in!', 'Believe in the comeback!', 'Fast fingers win rounds!', 'Focus beats luck!'],
+    host_lobby: ['Lobby is open! Ready for a showdown?', 'Challengers are lining up—let\'s go!', 'Waiting for the squad to lock in!'],
+    host_double: ['DOUBLE POINTS! The leaderboard could flip!', '2x points round—watch the standings shake up!'],
+    host_bd_perfect: ['100% accuracy! Everyone nailed that one!', 'Clean sweep! The whole room got it right!'],
+    host_bd_tough: ['Ooh, tricky question! Only {pct}% got that right!', 'That one stumped most of the room ({pct}% correct)!'],
+    host_bd_good: ['{pct}% got it right! Let\'s see the standings!', 'Solid round—{pct}% accuracy across the room!'],
+    host_lead_change: ['{name} is taking the lead!', 'New leader! {name} jumps to #1!', '{name} steals the top spot!'],
+    host_catchup_streak: ['{name} is catching up with a streak of {streak}!', 'Watch out! {name} is climbing on a {streak}-answer streak!', '{name} is heating up with {streak} in a row!'],
+    host_streak_leader: ['{name} is unstoppable with a streak of {streak}!', '{name} holds #1 on a {streak}-question streak!'],
+    host_close_race: ['Neck and neck! Only {gap} pts between {name} and {name2}!', 'Razor-thin lead! {name} leads {name2} by just {gap} pts!'],
+    host_lb_climber: ['Big climb! {name} jumps up to #{rank}!', '{name} is on the move—up to #{rank}!'],
+    host_lb_hold: ['{name} holds onto 1st place!', '{name} stays on top at #1!'],
+    host_tap: ['Great energy in the room!', 'Who\'s taking #1 next?', 'Watch those answer streaks!']
   };
   function pickLine(ev, data) {
     const list = POOLS[ev] || POOLS.tap;
     let idx = Math.floor(Math.random() * list.length);
     if (list.length > 1 && idx === lastPicked[ev]) idx = (idx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
     lastPicked[ev] = idx;
-    return list[idx].replace(/\{streak\}/g, String((data && data.streak) || 2)).replace(/\{rank\}/g, String((data && data.rank) || 1)).replace(/\{delta\}/g, String((data && data.delta) || 0));
+    return list[idx].replace(/\{streak\}/g, String((data && data.streak) || 2)).replace(/\{rank\}/g, String((data && data.rank) || 1)).replace(/\{delta\}/g, String((data && data.delta) || 0)).replace(/\{name\}/g, String((data && data.name) || 'Player')).replace(/\{name2\}/g, String((data && data.name2) || 'Player')).replace(/\{gap\}/g, String((data && data.gap) || 0)).replace(/\{pct\}/g, String((data && data.pct) || 0));
   }
   function hideBubble() { clearTimeout(bubbleTimer); bubble.classList.remove('show'); }
-  function setVisible(show) { sessionActive = Boolean(show); const h = localStorage.getItem('hideMascot') === '1'; mascotEl.classList.toggle('visible', sessionActive && !h); mascotEl.classList.toggle('hidden', !sessionActive || h); if (!sessionActive || h) hideBubble(); }
+  function refreshVisibility() { const h = localStorage.getItem('hideMascot') === '1'; mascotEl.classList.toggle('visible', sessionActive && !h); mascotEl.classList.toggle('hidden', !sessionActive || h); if (!sessionActive || h) hideBubble(); }
+  function setVisible(show) { sessionActive = Boolean(show); refreshVisibility(); }
+  function setHostMode(flag) { hostMode = Boolean(flag); }
   function say(msg, duration = 3800, opts = {}) {
     if (localStorage.getItem('hideMascot') === '1' || (!sessionActive && !opts.forceShow)) return false;
     const clean = String(msg || '').trim(); if (!clean) return false;
@@ -658,9 +672,9 @@ function initMascotCompanion() {
   function react(ev, data = {}, duration = 3800) { if (data && data.key && seenKeys.has(data.key)) return false; return say(pickLine(ev, data), duration, { key: data && data.key, force: Boolean(data && data.force), cooldown: data && data.cooldown !== undefined ? data.cooldown : 3500 }); }
   function resetSession() { seenKeys.clear(); lastMsg = ''; lastMsgAt = 0; hideBubble(); }
   bubble.addEventListener('click', e => { e.stopPropagation(); hideBubble(); });
-  avatar.addEventListener('click', e => { e.stopPropagation(); if (!sessionActive) return; if (bubble.classList.contains('show')) hideBubble(); else react('tap', { force: true, cooldown: 0 }, 3000); });
+  avatar.addEventListener('click', e => { e.stopPropagation(); if (!sessionActive) return; if (bubble.classList.contains('show')) hideBubble(); else react(hostMode ? 'host_tap' : 'tap', { force: true, cooldown: 0 }, 3000); });
   avatar.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); avatar.click(); } });
-  window.__mascot = { setVisible, say, react, hideBubble, resetSession };
+  window.__mascot = { setVisible, setHostMode, refreshVisibility, say, react, hideBubble, resetSession };
 }
 if (document.body) initMascotCompanion(); else document.addEventListener('DOMContentLoaded', () => initMascotCompanion());
 

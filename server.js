@@ -2154,7 +2154,7 @@ function buildHostState(s) {
     status: s.status, questionIndex: s.questionIndex, totalQuestions: s.questions.length,
     participants: sorted.map(p => ({
       id: p.id, name: p.name, points: p.points,
-      disconnected: Boolean(p.disconnected), verified: Boolean(p.verified), rank: p.rank,
+      disconnected: Boolean(p.disconnected), verified: Boolean(p.verified), rank: p.rank, streak: p.streak || 0,
       submitted: Boolean(p.quizSubmitted),
       answeredCount: Object.keys(p.quizDraftAnswers || {}).filter(k => String(p.quizDraftAnswers[k] || '').trim() !== '').length
     })),
@@ -2199,7 +2199,7 @@ function buildStudentState(s, studentId) {
     breakdown: s.lastBreakdown, leaderboard: s.lastLeaderboard,
     hostAway: countHostConnections(s.sessionId) === 0,
     autoPilotSecondsLeft: s.autoPilotSecondsLeft,
-    me: meRanked ? { id: meRanked.id, name: meRanked.name, points: meRanked.points, correctCount: meRanked.correctCount, disconnected: Boolean(meRanked.disconnected), rank: meRanked.rank } : null
+    me: meRanked ? { id: meRanked.id, name: meRanked.name, points: meRanked.points, correctCount: meRanked.correctCount, streak: meRanked.streak || 0, disconnected: Boolean(meRanked.disconnected), rank: meRanked.rank } : null
   };
 }
 
@@ -2287,6 +2287,7 @@ function showBreakdownPhase(s) {
   s.status = 'breakdown';
   const q = s.questions[s.questionIndex];
   const counts = { A: 0, B: 0, C: 0, D: 0 };
+  let correctParticipantsCount = 0;
   const activeChoices = ['A', 'B', 'C', 'D'].filter(k => q.choices && q.choices[k] && q.choices[k].trim() !== '');
 
   s.participants.forEach(p => {
@@ -2295,7 +2296,9 @@ function showBreakdownPhase(s) {
       const picks = Array.isArray(ans.choice) ? ans.choice : [ans.choice];
       picks.forEach(c => { if (counts[c] !== undefined) counts[c]++; });
     }
+    if (ans && ans.isCorrect) correctParticipantsCount++;
     if (!ans || !ans.isCorrect) {
+      p.streak = 0;
       p.wrongQuestions.push({
         questionNumber: s.questionIndex + 1,
         questionText: q.text,
@@ -2308,7 +2311,7 @@ function showBreakdownPhase(s) {
   s.lastBreakdown = {
     counts, activeChoices,
     correct: q.correct,
-    isQuiz: false, totalParticipants: s.participants.size
+    isQuiz: false, correctCount: correctParticipantsCount, totalParticipants: s.participants.size
   };
   syncSession(s);
   scheduleAutoPilotIfHostAway(s, showLeaderboardPhase);
@@ -2322,7 +2325,7 @@ function showLeaderboardPhase(s) {
   s.status = 'leaderboard';
   const sorted = getSortedParticipants(s);
   s.lastLeaderboard = {
-    top5: sorted.slice(0, 5).map(p => ({ id: p.id, name: p.name, prevPoints: p.prevPoints, points: p.points, disconnected: Boolean(p.disconnected), rank: p.rank })),
+    top5: sorted.slice(0, 5).map(p => ({ id: p.id, name: p.name, prevPoints: p.prevPoints, points: p.points, streak: p.streak || 0, disconnected: Boolean(p.disconnected), rank: p.rank })),
     totalParticipants: sorted.length,
     isFinalQuestion: s.questionIndex >= s.questions.length - 1
   };
@@ -2723,7 +2726,7 @@ wss.on('connection', (ws, req) => {
       if (!existing) {
         s.participants.set(effectiveSid, {
           id: effectiveSid, accountId: (signedInStudent ? signedInStudent.id : null) || accountId || null,
-          verified: isVerified, name: cleanName, points: 0, prevPoints: 0,
+          verified: isVerified, name: cleanName, points: 0, prevPoints: 0, streak: 0,
           disconnected: false, graceTimer: null, correctCount: 0, wrongQuestions: [],
           quizDraftAnswers: {}, quizSubmitted: false,
           joinedAt: Date.now()
@@ -2818,8 +2821,8 @@ wss.on('connection', (ws, req) => {
       const ratio = Math.max(0, Math.min(1, 1 - (elapsed / duration)));
       const earned = isCorrect ? Math.round(Number(q.maxPoints || 1000) * (0.5 + 0.5 * ratio)) : 0;
 
-      if (isCorrect) { p.points += earned; p.correctCount += 1; }
-      else { p.points += earned; }
+      if (isCorrect) { p.points += earned; p.correctCount += 1; p.streak = (p.streak || 0) + 1; }
+      else { p.points += earned; p.streak = 0; }
       s.currentAnswers.set(studentId, { choice, isCorrect, earned });
 
       sendWS(ws, 'student_state', buildStudentState(s, studentId));

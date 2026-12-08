@@ -1256,3 +1256,6 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
 .noor-ai-sidebar { overflow: hidden; transition: width 0.22s var(--ease), padding 0.22s var(--ease), opacity 0.18s ease, transform 0.22s var(--ease), border-width 0.22s ease; }
 .noor-ai-panel.is-fullscreen.sidebar-collapsed .noor-ai-sidebar { display: flex !important; width: 0; padding-left: 0; padding-right: 0; border-width: 0; opacity: 0; pointer-events: none; }
 @media (max-width: 720px) { .noor-ai-panel.is-fullscreen .noor-ai-sidebar { transform: translate3d(0,0,0); } .noor-ai-panel.is-fullscreen.sidebar-collapsed .noor-ai-sidebar { width: min(16.5rem, 82vw); padding: 0.55rem; border-width: 1px; opacity: 0; transform: translate3d(-108%,0,0); pointer-events: none; } }
+
+.lb-streak-badge { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.18rem 0.55rem; border-radius: var(--radius-pill); background: rgba(249,115,22,0.14); color: #ea580c; border: 1px solid rgba(249,115,22,0.38); font-size: 0.76rem; font-weight: 800; line-height: 1.1; white-space: nowrap; flex-shrink: 0; }
+html[data-theme="dark"] .lb-streak-badge { background: rgba(251,146,60,0.16); color: #fb923c; border-color: rgba(251,146,60,0.42); }
