@@ -30,10 +30,10 @@ function isAnimationsDisabled() {
   return getDisableAnimations() || matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function syncSystemBars(effTheme, contrast) {
+function syncSystemBars(effTheme, contrast, overrideBg) {
   const theme = effTheme === 'dark' ? 'dark' : 'light';
   const c = ['standard', 'high', 'soft'].includes(contrast) ? contrast : 'standard';
-  const bg = (THEME_BG_COLORS[theme] && THEME_BG_COLORS[theme][c]) || '#09090b';
+  const bg = overrideBg || (THEME_BG_COLORS[theme] && THEME_BG_COLORS[theme][c]) || '#09090b';
 
   document.documentElement.style.backgroundColor = bg;
   if (document.body) document.body.style.backgroundColor = bg;
@@ -65,13 +65,57 @@ function syncSystemBars(effTheme, contrast) {
   } catch {}
 }
 
+
+function getMaterialYouPref() {
+  return localStorage.getItem("materialYouPref") === "1";
+}
+
+function setMaterialYouPref(enabled) {
+  const val = Boolean(enabled);
+  localStorage.setItem("materialYouPref", val ? "1" : "0");
+  applyTheme();
+  syncPreferencesToServer({ materialYouPref: val });
+}
+
+function applyMaterialYouColors() {
+  if (!getMaterialYouPref()) {
+    document.documentElement.removeAttribute("data-material-you");
+    document.documentElement.style.removeProperty("--accent");
+    document.documentElement.style.removeProperty("--accent-hover");
+    document.documentElement.style.removeProperty("--bg");
+    document.documentElement.style.removeProperty("--surface");
+    document.documentElement.style.removeProperty("--surface-2");
+    document.documentElement.style.removeProperty("--border");
+    return null;
+  }
+  if (window.AndroidBridge && typeof window.AndroidBridge.getMaterialYouColors === "function") {
+    try {
+      const isDark = resolveEffectiveTheme() === "dark";
+      const raw = window.AndroidBridge.getMaterialYouColors(isDark);
+      const c = JSON.parse(raw);
+      if (c && c.accent && c.bg) {
+        document.documentElement.setAttribute("data-material-you", "1");
+        document.documentElement.style.setProperty("--accent", c.accent);
+        document.documentElement.style.setProperty("--accent-hover", c.accentHover || c.accent);
+        document.documentElement.style.setProperty("--bg", c.bg);
+        document.documentElement.style.setProperty("--surface", c.surface);
+        document.documentElement.style.setProperty("--surface-2", c.surface2);
+        document.documentElement.style.setProperty("--border", c.border);
+        return c.bg;
+      }
+    } catch {}
+  }
+  return null;
+}
+
 function applyTheme() {
   const effTheme = resolveEffectiveTheme();
   const contrast = getContrastPref();
   document.documentElement.setAttribute('data-theme', effTheme);
   document.documentElement.setAttribute('data-contrast', contrast);
   document.documentElement.setAttribute('data-no-anim', getDisableAnimations() ? '1' : '0');
-  syncSystemBars(effTheme, contrast);
+  const myBg = applyMaterialYouColors();
+  syncSystemBars(effTheme, contrast, myBg);
 }
 
 function syncPreferencesToServer(partial) {
@@ -234,6 +278,10 @@ function applySyncedPreferences(prefs) {
   }
   if (prefs.contrastPref && ['standard', 'high', 'soft'].includes(prefs.contrastPref)) {
     localStorage.setItem('contrastPref', prefs.contrastPref);
+    themeChanged = true;
+  }
+  if (prefs.materialYouPref !== undefined) {
+    localStorage.setItem('materialYouPref', prefs.materialYouPref ? '1' : '0');
     themeChanged = true;
   }
   if (prefs.disableAnimations !== undefined) {

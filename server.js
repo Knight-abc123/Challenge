@@ -686,7 +686,7 @@ app.put('/api/auth/preferences', (req, res) => {
   const body = req.body || {};
   const allowed = [
     'themePref', 'contrastPref', 'uiScale', 'hideMascot',
-    'disableNoorAi', 'disableAnimations', 'inAppNotifsOff', 'webPushNotifsOff', 'viewMode'
+    'disableNoorAi', 'disableAnimations', 'materialYouPref', 'inAppNotifsOff', 'webPushNotifsOff', 'viewMode'
   ];
   for (const key of allowed) {
     if (body[key] !== undefined) user.preferences[key] = body[key];

@@ -287,6 +287,36 @@ public class MainActivity extends Activity {
 
     private class AndroidBridge {
         @JavascriptInterface
+        
+        @JavascriptInterface
+        public boolean isMaterialYouSupported() {
+            return Build.VERSION.SDK_INT >= 31;
+        }
+
+        @JavascriptInterface
+        public String getMaterialYouColors(boolean isDark) {
+            if (Build.VERSION.SDK_INT < 31) return "{}";
+            try {
+                JSONObject json = new JSONObject();
+                int accent = getColor(isDark ? android.R.color.system_accent1_200 : android.R.color.system_accent1_600);
+                int accentHover = getColor(isDark ? android.R.color.system_accent1_300 : android.R.color.system_accent1_700);
+                int bg = getColor(isDark ? android.R.color.system_neutral1_900 : android.R.color.system_neutral1_50);
+                int surface = getColor(isDark ? android.R.color.system_neutral1_800 : android.R.color.system_neutral1_100);
+                int surface2 = getColor(isDark ? android.R.color.system_neutral2_800 : android.R.color.system_neutral2_50);
+                int border = getColor(isDark ? android.R.color.system_neutral2_700 : android.R.color.system_neutral2_200);
+
+                json.put("accent", String.format("#%06X", (0xFFFFFF & accent)));
+                json.put("accentHover", String.format("#%06X", (0xFFFFFF & accentHover)));
+                json.put("bg", String.format("#%06X", (0xFFFFFF & bg)));
+                json.put("surface", String.format("#%06X", (0xFFFFFF & surface)));
+                json.put("surface2", String.format("#%06X", (0xFFFFFF & surface2)));
+                json.put("border", String.format("#%06X", (0xFFFFFF & border)));
+                return json.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
         public void setSystemBarsColor(String hexColor, boolean isDark) {
             runOnUiThread(() -> applySystemBars(hexColor, isDark));
         }
