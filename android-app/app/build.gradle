@@ -10,8 +10,8 @@ android {
         applicationId "xyz.knight503305404.challenge"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
+        versionCode project.hasProperty('VERSION_CODE') ? project.property('VERSION_CODE').toInteger() : 2
+        versionName project.hasProperty('VERSION_NAME') ? project.property('VERSION_NAME').toString() : "1.13"
     }
 
     buildTypes {

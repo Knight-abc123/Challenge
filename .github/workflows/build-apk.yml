@@ -28,15 +28,15 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Release APK
-        run: gradle -p android-app assembleRelease
+        run: gradle -p android-app assembleRelease -PVERSION_CODE=${{ github.run_number }} -PVERSION_NAME="1.13.${{ github.run_number }}"
 
       - name: Sign & Align APK
         run: |
           BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
           echo "Using Build Tools from $BUILD_TOOLS_DIR"
-          
+
           if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.keystore
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\r\n ' | base64 -d > release.keystore
             KS_PASS="${{ secrets.KEYSTORE_PASS }}"
             KEY_ALIAS="${{ secrets.KEY_ALIAS }}"
             KEY_PASS="${{ secrets.KEY_PASS }}"
@@ -46,9 +46,9 @@ jobs:
             KEY_ALIAS="challenge"
             KEY_PASS="android123"
           fi
-          
+
           "$BUILD_TOOLS_DIR/zipalign" -p -f 4 android-app/app/build/outputs/apk/release/app-release-unsigned.apk Challenge-aligned.apk
-          "$BUILD_TOOLS_DIR/apksigner" sign --ks release.keystore --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" --ks-key-alias "$KEY_ALIAS" --out Challenge.apk Challenge-aligned.apk
+          "$BUILD_TOOLS_DIR/apksigner" sign --ks release.keystore --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" --ks-alias "$KEY_ALIAS" --out Challenge.apk Challenge-aligned.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4

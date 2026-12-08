@@ -6,12 +6,19 @@ import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -41,6 +48,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        boolean systemNight = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        applySystemBars(systemNight ? "#09090b" : "#f4f4f6", systemNight);
+
         if (Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1002);
@@ -52,6 +63,7 @@ public class MainActivity extends Activity {
         else startService(svc);
 
         webView = new WebView(this);
+        webView.setBackgroundColor(Color.parseColor(systemNight ? "#09090b" : "#f4f4f6"));
         setContentView(webView);
 
         WebSettings s = webView.getSettings();
@@ -137,6 +149,54 @@ public class MainActivity extends Activity {
         }
     }
 
+    @SuppressWarnings("deprecation")
+    private void applySystemBars(String hexColor, boolean isDark) {
+        try {
+            int color = Color.parseColor(hexColor);
+            Window window = getWindow();
+            if (window == null) return;
+
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+            window.setBackgroundDrawable(new ColorDrawable(color));
+            window.getDecorView().setBackgroundColor(color);
+            if (webView != null) {
+                webView.setBackgroundColor(color);
+            }
+
+            window.setStatusBarColor(color);
+            window.setNavigationBarColor(color);
+
+            if (Build.VERSION.SDK_INT >= 29) {
+                window.setNavigationBarContrastEnforced(false);
+            }
+
+            if (Build.VERSION.SDK_INT >= 30) {
+                WindowInsetsController insetsController = window.getInsetsController();
+                if (insetsController != null) {
+                    int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    insetsController.setSystemBarsAppearance(isDark ? 0 : mask, mask);
+                }
+            } else {
+                View decor = window.getDecorView();
+                int flags = decor.getSystemUiVisibility();
+                if (isDark) {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                } else {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                }
+                decor.setSystemUiVisibility(flags);
+            }
+        } catch (Exception ignored) {}
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -199,6 +259,11 @@ public class MainActivity extends Activity {
     }
 
     private class AndroidBridge {
+        @JavascriptInterface
+        public void setSystemBarsColor(String hexColor, boolean isDark) {
+            runOnUiThread(() -> applySystemBars(hexColor, isDark));
+        }
+
         @JavascriptInterface
         public void saveBase64File(String dataUrl, String filename, String mimeType) {
             try {
