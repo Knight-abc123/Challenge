@@ -1,3 +1,6 @@
+const dns = require('dns');
+try { dns.setDefaultResultOrder('ipv4first'); } catch {}
+
 const express = require('express');
 const http = require('http');
 const fs = require('fs');
@@ -615,7 +618,7 @@ function cleanAiOutputText(rawText) {
     .trim();
 }
 
-async function fetchWithTimeout(url, options, timeoutMs = 18000) {
+async function fetchWithTimeout(url, options, timeoutMs = 6500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -624,6 +627,9 @@ async function fetchWithTimeout(url, options, timeoutMs = 18000) {
     clearTimeout(timer);
   }
 }
+
+let cachedFastNoorModel = null;
+let cachedFastNoorModelAt = 0;
 
 const app = express();
 app.set('trust proxy', 1);
@@ -1046,7 +1052,7 @@ app.get('/api/auth/oauth/github/callback', async (req, res) => {
   } catch (err) { res.status(500).send('GitHub login failed: ' + err.message); }
 });
 
-function buildModelPayload(modelName, sysPrompt, contents, useThinkingConfig = true) {
+function buildModelPayload(modelName, sysPrompt, contents, useThinkingConfig = true, useSystemInstruction = true) {
   const genConfig = {
     temperature: 0.65,
     maxOutputTokens: 2048
@@ -1058,16 +1064,25 @@ function buildModelPayload(modelName, sysPrompt, contents, useThinkingConfig = t
       genConfig.thinkingConfig = { thinkingBudget: 0 };
     }
   }
+  if (useSystemInstruction) {
+    return {
+      system_instruction: { parts: [{ text: sysPrompt }] },
+      contents,
+      generationConfig: genConfig
+    };
+  }
+  const mergedContents = [
+    { role: 'user', parts: [{ text: `SYSTEM INSTRUCTIONS:\n${sysPrompt}` }] },
+    { role: 'model', parts: [{ text: 'Understood.' }] },
+    ...contents
+  ];
   return {
-    system_instruction: {
-      parts: [{ text: sysPrompt }]
-    },
-    contents,
+    contents: mergedContents,
     generationConfig: genConfig
   };
 }
 
-// NOOR-O AI Assistant with model-specific thinkingConfig & resilient Dec 2026 free-tier fallback
+// NOOR-O AI Assistant with fast 6.5s failover, IPv4-first DNS, and 15-min fast-model caching
 app.post('/api/noor/chat', async (req, res) => {
   const user = getAuthUser(req);
   const role = (user && user.role === 'teacher') ? 'teacher' : 'student';
@@ -1152,40 +1167,45 @@ HOW CHALLENGES WORKS FOR STUDENTS:
   }
   contents.push({ role: 'user', parts: [{ text: cleanMsg }] });
 
-  const configured = (process.env.GEMMA_MODEL || 'gemma-4-26b-a4b-it').trim();
+  const configured = (process.env.GEMMA_MODEL || '').trim();
+  const useCachedFast = cachedFastNoorModel && (Date.now() - cachedFastNoorModelAt < 15 * 60 * 1000);
   const modelsToTry = [...new Set([
-    configured,
-    'gemma-4-26b-a4b-it',
-    'gemma-4-31b-it',
+    useCachedFast ? cachedFastNoorModel : null,
+    configured || null,
+    'gemini-3.5-flash-lite',
     'gemini-3.8-flash',
     'gemini-3.6-flash',
-    'gemini-3.5-flash-lite',
-    'gemini-flash-latest',
-    'gemini-2.5-flash'
-  ])];
+    'gemma-4-26b-a4b-it',
+    'gemma-4-31b-it',
+    'gemini-flash-latest'
+  ].filter(Boolean))];
 
   let lastErrorMsg = '';
 
   for (const candidateModel of modelsToTry) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    for (const useThinking of [true, false]) {
+    let useThinking = true;
+    let useSysInst = true;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const requestPayload = buildModelPayload(candidateModel, sysPrompt, contents, useThinking);
+        const requestPayload = buildModelPayload(candidateModel, sysPrompt, contents, useThinking, useSysInst);
         const apiRes = await fetchWithTimeout(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(requestPayload)
-        }, 18000);
+        }, 7000);
 
         const data = await apiRes.json();
 
         if (!apiRes.ok) {
           lastErrorMsg = (data && data.error && data.error.message) || `HTTP ${apiRes.status}`;
           console.error('[NOOR-O]', candidateModel, apiRes.status, lastErrorMsg);
-          if (apiRes.status === 400 && useThinking && /thinking/i.test(lastErrorMsg)) {
-            continue; // Retry same model without thinkingConfig
+          if (apiRes.status === 400) {
+            if (useThinking && /thinking/i.test(lastErrorMsg)) { useThinking = false; continue; }
+            if (useSysInst && /instruction|system/i.test(lastErrorMsg)) { useSysInst = false; continue; }
           }
-          break; // Move to next model in cascade
+          break;
         }
 
         const candidate = data && data.candidates && data.candidates[0];
@@ -1198,10 +1218,13 @@ HOW CHALLENGES WORKS FOR STUDENTS:
         }
         if (!replyText) break;
 
+        cachedFastNoorModel = candidateModel;
+        cachedFastNoorModelAt = Date.now();
+
         const generatedChallenge = role === 'teacher' ? extractChallengeFromAiReply(replyText) : null;
         return res.json({ reply: replyText, generatedChallenge });
       } catch (err) {
-        lastErrorMsg = err.name === 'AbortError' ? 'Request timed out' : (err.message || 'Network error');
+        lastErrorMsg = err.name === 'AbortError' ? 'Timed out (7s)' : (err.message || 'Network error');
         console.error('[NOOR-O]', candidateModel, lastErrorMsg);
         break;
       }

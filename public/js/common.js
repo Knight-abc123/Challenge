@@ -688,6 +688,8 @@ function initNoorAiAssistant(options = {}) {
   let isSending = false;
   let conversations = [];
   let activeConvId = null;
+  let closeResetTimer = null;
+  let flipTimer = null;
 
   function loadInitialConversations() {
     try {
@@ -1010,6 +1012,81 @@ function initNoorAiAssistant(options = {}) {
     if (isFullscreen) renderSidebar();
   }
 
+  function clearInlineFlip() {
+    clearTimeout(flipTimer);
+    panel.style.transition = '';
+    panel.style.transform = '';
+    panel.style.transformOrigin = '';
+  }
+
+  function toggleFullscreenAnimated() {
+    clearInlineFlip();
+    const nextFs = !isFullscreen;
+    if (isAnimationsDisabled()) {
+      isFullscreen = nextFs;
+      if (isFullscreen && window.innerWidth > 720) {
+        sidebarCollapsed = false;
+        panel.classList.remove('sidebar-collapsed');
+      }
+      syncFullscreenUI();
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+      return;
+    }
+
+    const first = panel.getBoundingClientRect();
+    isFullscreen = nextFs;
+    if (isFullscreen && window.innerWidth > 720) {
+      sidebarCollapsed = false;
+      panel.classList.remove('sidebar-collapsed');
+    }
+    syncFullscreenUI();
+    const last = panel.getBoundingClientRect();
+
+    if (last.width > 0 && last.height > 0 && first.width > 0 && first.height > 0) {
+      const dx = first.left - last.left;
+      const dy = first.top - last.top;
+      const sx = first.width / last.width;
+      const sy = first.height / last.height;
+
+      panel.style.transition = 'none';
+      panel.style.transformOrigin = 'top left';
+      panel.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
+      void panel.offsetWidth;
+
+      requestAnimationFrame(() => {
+        panel.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
+        panel.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
+      });
+
+      flipTimer = setTimeout(() => {
+        clearInlineFlip();
+        msgsEl.scrollTop = msgsEl.scrollHeight;
+      }, 295);
+    }
+  }
+
+  function closePanelSmooth(resetConversation) {
+    clearInlineFlip();
+    clearTimeout(closeResetTimer);
+    panel.classList.remove('open');
+
+    const cleanup = () => {
+      if (panel.classList.contains('open')) return;
+      isFullscreen = false;
+      syncFullscreenUI();
+      if (resetConversation) {
+        activeConvId = null;
+        renderMessages();
+      }
+    };
+
+    if (isAnimationsDisabled()) {
+      cleanup();
+    } else {
+      closeResetTimer = setTimeout(cleanup, 250);
+    }
+  }
+
   async function sendMessage() {
     const txt = inputEl.value.trim();
     if (!txt || isSending) return;
@@ -1029,7 +1106,7 @@ function initNoorAiAssistant(options = {}) {
     renderMessages();
 
     const controller = new AbortController();
-    const clientTimer = setTimeout(() => controller.abort(), 45000);
+    const clientTimer = setTimeout(() => controller.abort(), 25000);
 
     try {
       const res = await fetch('/api/noor/chat', {
@@ -1069,11 +1146,7 @@ function initNoorAiAssistant(options = {}) {
     const disabledInSettings = localStorage.getItem('disableNoorAi') === '1';
     const shouldShow = visibleAllowed && !disabledInSettings;
     fab.classList.toggle('visible', shouldShow);
-    if (!shouldShow) {
-      panel.classList.remove('open');
-      isFullscreen = false;
-      syncFullscreenUI();
-    }
+    if (!shouldShow) closePanelSmooth(false);
   }
 
   function setVisible(show) {
@@ -1083,41 +1156,35 @@ function initNoorAiAssistant(options = {}) {
 
   fab.addEventListener('click', e => {
     e.stopPropagation();
+    clearTimeout(closeResetTimer);
+    clearInlineFlip();
     const opening = !panel.classList.contains('open');
-    panel.classList.toggle('open', opening);
     if (opening) {
       renderMessages();
       if (isFullscreen) renderSidebar();
-      inputEl.focus();
-      msgsEl.scrollTop = msgsEl.scrollHeight;
+      panel.classList.add('open');
+      setTimeout(() => {
+        inputEl.focus();
+        msgsEl.scrollTop = msgsEl.scrollHeight;
+      }, 60);
+    } else {
+      closePanelSmooth(false);
     }
   });
 
   minBtn.addEventListener('click', e => {
     e.stopPropagation();
-    isFullscreen = false;
-    syncFullscreenUI();
-    panel.classList.remove('open');
+    closePanelSmooth(false);
   });
 
   closeBtn.addEventListener('click', e => {
     e.stopPropagation();
-    isFullscreen = false;
-    syncFullscreenUI();
-    panel.classList.remove('open');
-    activeConvId = null;
-    renderMessages();
+    closePanelSmooth(true);
   });
 
   expandBtn.addEventListener('click', e => {
     e.stopPropagation();
-    isFullscreen = !isFullscreen;
-    if (isFullscreen && window.innerWidth > 720) {
-      sidebarCollapsed = false;
-      panel.classList.remove('sidebar-collapsed');
-    }
-    syncFullscreenUI();
-    setTimeout(() => { msgsEl.scrollTop = msgsEl.scrollHeight; }, 40);
+    toggleFullscreenAnimated();
   });
 
   historyToggleBtn.addEventListener('click', e => {
@@ -1159,7 +1226,7 @@ function initNoorAiAssistant(options = {}) {
     if (path.includes(panel) || path.includes(fab) || panel.contains(e.target) || fab.contains(e.target)) {
       return;
     }
-    panel.classList.remove('open');
+    closePanelSmooth(false);
   });
 
   renderMessages();
