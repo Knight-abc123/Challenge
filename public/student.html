@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Challenges &mdash; Student</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
-  <link rel="icon" type="image/png" href="/icon-192.png?v=35" />
+  <link rel="icon" type="image/png" href="/icon-192.png?v=38" />
   <link rel="apple-touch-icon" href="/icon-512.png" />
-  <link rel="stylesheet" href="/css/style.css?v=35" />
+  <link rel="stylesheet" href="/css/style.css?v=38" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -172,7 +172,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=35"></script>
+  <script src="/js/common.js?v=38"></script>
   <script>
     initDisplayControls();
     initNoorAiAssistant({ role: 'student', initialVisible: true });
@@ -206,6 +206,7 @@
     let lastLbKey = '';
     let lastMascotBreakdownKey = '';
     let lastMascotFinishKey = '';
+    let renderedPodiumKey = '';
     let soloQuestionStartMs = 0;
     let quizAutosaveInterval = null;
     const studentChatMessages = [];
@@ -255,7 +256,7 @@
     }
 
     let mascotStreak = 0, mascotPrevRank = null, mascotPrevPoints = null, mascotActiveSessionId = '';
-    function resetMascotTracking() { mascotStreak = 0; mascotPrevRank = null; mascotPrevPoints = null; mascotActiveSessionId = ''; if (window.__mascot && window.__mascot.resetSession) window.__mascot.resetSession(); }
+    function resetMascotTracking() { renderedPodiumKey = ''; mascotStreak = 0; mascotPrevRank = null; mascotPrevPoints = null; mascotActiveSessionId = ''; if (window.__mascot && window.__mascot.resetSession) window.__mascot.resetSession(); }
     function mascotRemarkForResult(isCorrect, hadChoice, key) {
       if (!window.__mascot || !window.__mascot.react) return;
       if (isCorrect) { mascotStreak += 1; window.__mascot.react(mascotStreak >= 2 ? 'streak' : 'correct', { streak: mascotStreak, key, force: true }, 3600); }
@@ -722,6 +723,17 @@
           mascotRemarkForEnd(corrCnt, finishedState.totalQuestions, finKey);
         }
 
+        if (!isQuizFin && !finishedState.isSolo && window.renderPodiumAndLeaderboard) {
+          if (renderedPodiumKey !== finKey) {
+            renderedPodiumKey = finKey;
+            window.renderPodiumAndLeaderboard(gameView, finishedState, {
+              isHost: false, myStudentId: studentId,
+              actionsHtml: '<a href="/results?id=' + encodeURIComponent(finishedState.challengeId) + '&studentId=' + encodeURIComponent(studentId) + '" class="btn btn-secondary">Check My Results</a><a href="/history?role=student" class="btn btn-secondary">View History</a><button id="backToHomeBtn" type="button" class="btn btn-primary">Return Home</button>'
+            });
+            document.getElementById('backToHomeBtn').addEventListener('click', () => { finishedState = null; studentState = null; lastMascotFinishKey = ''; renderedPodiumKey = ''; refreshStudentState(); renderStudentGame(); });
+          }
+          return;
+        }
         gameView.innerHTML = `
           <div style="text-align:center;">
             <span class="badge">${isQuizFin ? 'Quiz Submitted' : (finishedState.isSolo ? 'Solo Practice Complete' : 'Challenge Finished')}</span>

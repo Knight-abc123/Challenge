@@ -2472,7 +2472,8 @@ function finishLiveSession(s) {
   const finalPayload = {
     challengeId: s.challengeId, challengeName: s.challengeName,
     challengeType: s.challengeType || 'mcq',
-    top5: sorted.slice(0, 5).map(p => ({ id: p.id, name: p.name, points: p.disconnected ? 0 : p.points, correctCount: p.correctCount, disconnected: Boolean(p.disconnected), rank: p.rank })),
+    top5: sorted.slice(0, 5).map(p => ({ id: p.id, name: p.name, points: p.disconnected ? 0 : p.points, correctCount: p.correctCount, streak: p.streak || 0, disconnected: Boolean(p.disconnected), rank: p.rank })),
+    participants: sorted.map(p => ({ id: p.id, name: p.name, points: p.disconnected ? 0 : p.points, correctCount: p.correctCount, streak: p.streak || 0, disconnected: Boolean(p.disconnected), rank: p.rank })), focusStreak: sorted.find(p => !p.disconnected && (p.streak || 0) >= 3) || null,
     totalQuestions,
     totalParticipants: sorted.length
   };
@@ -2842,7 +2843,7 @@ wss.on('connection', (ws, req) => {
       const now = Date.now();
       if (now - lastHostNextAt < 400) return;
       lastHostNextAt = now;
-      if (s.status === 'breakdown') showLeaderboardPhase(s);
+      if (s.status === 'breakdown') { if (s.questionIndex >= s.questions.length - 1) finishLiveSession(s); else showLeaderboardPhase(s); }
       else if (s.status === 'leaderboard') advanceAfterLeaderboard(s);
     } else if (type === 'host_finish_quiz') {
       const s = ws.meta.sessionId ? liveSessions.get(ws.meta.sessionId) : null;

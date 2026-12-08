@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Live Challenge</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
-  <link rel="icon" type="image/png" href="/icon-192.png?v=35" />
+  <link rel="icon" type="image/png" href="/icon-192.png?v=38" />
   <link rel="apple-touch-icon" href="/icon-512.png" />
-  <link rel="stylesheet" href="/css/style.css?v=35" />
+  <link rel="stylesheet" href="/css/style.css?v=38" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -81,7 +81,7 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=35"></script>
+  <script src="/js/common.js?v=38"></script>
   <script>
     initDisplayControls();
     requireTeacherAuth();
@@ -103,7 +103,8 @@
     const htSendChatBtn = document.getElementById('htSendChatBtn');
     const htChatCounter = document.getElementById('htChatCounter');
 
-    let currentState = null;
+    let currentState = null, finishedHostState = null;
+    let hostMascotSessionId = '', hostPrevLeaderId = '', hostPrevRanks = {};
     let hostMascotSessionId = '', hostPrevLeaderId = '', hostPrevRanks = {};
     const hostChatMessages = [];
     let unreadChatCount = 0;
@@ -247,6 +248,8 @@
       },
       onMessage(type, payload) {
         if (type === 'host_state') {
+          if (finishedHostState && (!payload || !payload.active)) return;
+          if (payload && payload.active) finishedHostState = null;
           currentState = payload;
           renderHost();
         } else if (type === 'tick' && currentState && currentState.status === 'question') {
@@ -284,9 +287,20 @@
           window.location.replace('/challenges');
         } else if (type === 'game_finished') {
           doubleOverlay.classList.remove('active');
-          window.location.href = `/results?id=${encodeURIComponent(payload.challengeId)}`;
+          if (payload && payload.challengeType === 'quiz') { window.location.href = '/results?id=' + encodeURIComponent(payload.challengeId); return; }
+          finishedHostState = payload; currentState = null;
+          updateChatState(); hostTopExitBtn.style.display = 'none';
+          if (window.__mascot) { window.__mascot.setHostMode(true); window.__mascot.setVisible(true); }
+          window.renderPodiumAndLeaderboard(stage, payload, {
+            isHost: true,
+            onTop1Revealed(winner) { if (window.__mascot && window.__mascot.react && winner) window.__mascot.react('host_podium', { name: winner.name, key: 'hpodium_' + payload.challengeId, force: true }, 4500); },
+            actionsHtml: '<a href="/results?id=' + encodeURIComponent(payload.challengeId) + '" class="btn btn-secondary">Full Results &amp; Export</a><a href="/challenges" class="btn btn-primary">Back to Challenges</a>'
+          });
         } else if (type === 'error_msg') {
           showToast(payload.message, true);
+        } else if (type === 'preferences_updated' && window.__mascot) {
+          const inMcq = Boolean((finishedHostState && finishedHostState.challengeType !== 'quiz') || (currentState && currentState.active && currentState.challengeType !== 'quiz'));
+          window.__mascot.setVisible(inMcq);
         } else if (type === 'preferences_updated' && window.__mascot) {
           const inMcq = Boolean(currentState && currentState.active && currentState.challengeType !== 'quiz');
           window.__mascot.setVisible(inMcq);
@@ -330,7 +344,7 @@
 
     function renderHost() {
       updateChatState();
-
+      if (finishedHostState) return;
       if (!currentState || !currentState.active) {
         if (window.__mascot) { window.__mascot.setVisible(false); window.__mascot.resetSession(); }
         hostMascotSessionId = ''; hostPrevLeaderId = ''; hostPrevRanks = {};
@@ -356,6 +370,7 @@
       const emojis = { 1: String.fromCodePoint(0x1F947), 2: String.fromCodePoint(0x1F948), 3: String.fromCodePoint(0x1F949) };
 
       if (currentState.status === 'lobby') {
+        if (!isQuiz && window.__mascot && window.__mascot.react) window.__mascot.react('host_lobby', { key: 'hlobby_' + currentState.sessionId }, 3600);
         if (!isQuiz && window.__mascot && window.__mascot.react) window.__mascot.react('host_lobby', { key: 'hlobby_' + currentState.sessionId }, 3600);
         const activeCount = currentState.participants.filter(p => !p.disconnected).length;
         const accessBadge = currentState.isPublic
@@ -502,6 +517,14 @@
           else if (pct < 45) window.__mascot.react('host_bd_tough', { pct, key: hbdKey, force: true }, 3800);
           else window.__mascot.react('host_bd_good', { pct, key: hbdKey, force: true }, 3800);
         }
+        if (!isQuiz && window.__mascot && window.__mascot.react) {
+          const activeCnt = Math.max(1, (currentState.participants || []).filter(p => !p.disconnected).length);
+          const pct = Math.round((((currentState.breakdown && currentState.breakdown.correctCount) || 0) / activeCnt) * 100);
+          const hbdKey = 'hbd_' + currentState.sessionId + '_' + currentState.questionIndex;
+          if (pct === 100) window.__mascot.react('host_bd_perfect', { pct, key: hbdKey, force: true }, 3800);
+          else if (pct < 45) window.__mascot.react('host_bd_tough', { pct, key: hbdKey, force: true }, 3800);
+          else window.__mascot.react('host_bd_good', { pct, key: hbdKey, force: true }, 3800);
+        }
         const bd = currentState.breakdown;
         const maxCount = Math.max(1, ...bd.activeChoices.map(k => bd.counts[k] || 0));
         const corrArr = Array.isArray(bd.correct) ? bd.correct : [bd.correct];
@@ -528,7 +551,7 @@
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem;flex-wrap:wrap;gap:0.65rem;">
             <button id="endEarlyBtn" type="button" class="btn btn-secondary">End Session</button>
-            <button id="hostNextBtn" type="button" class="btn btn-primary btn-lg">Next &rarr;</button>
+            <button id="hostNextBtn" type="button" class="btn btn-primary btn-lg">${currentState.questionIndex >= currentState.totalQuestions - 1 ? 'View Podium &rarr;' : 'Next &rarr;'}</button>
           </div>
         `;
         const btn = document.getElementById('hostNextBtn');
@@ -539,6 +562,22 @@
 
       if (currentState.status === 'leaderboard') {
         const lb = currentState.leaderboard;
+        if (!isQuiz && window.__mascot && window.__mascot.react) {
+          const hlbKey = 'hlb_' + currentState.sessionId + '_' + currentState.questionIndex;
+          const activeP = (currentState.participants || []).filter(p => !p.disconnected);
+          const leader = activeP[0] || null, runnerUp = activeP[1] || null;
+          const catchStreak = activeP.find((p, i) => i > 0 && (p.streak || 0) >= 3 && (hostPrevRanks[p.id] === undefined || p.rank < hostPrevRanks[p.id] || i <= 3));
+          const anyStreak3 = activeP.find(p => (p.streak || 0) >= 3);
+          const climber = activeP.find((p, i) => i > 0 && hostPrevRanks[p.id] && p.rank < hostPrevRanks[p.id]);
+          if (leader && leader.points > 0 && leader.id !== hostPrevLeaderId) window.__mascot.react('host_lead_change', { name: leader.name, key: hlbKey, force: true }, 4200);
+          else if (catchStreak) window.__mascot.react('host_catchup_streak', { name: catchStreak.name, streak: catchStreak.streak, key: hlbKey, force: true }, 4200);
+          else if (leader && runnerUp && leader.points > 0 && (leader.points - runnerUp.points) <= 350) window.__mascot.react('host_close_race', { name: leader.name, name2: runnerUp.name, gap: leader.points - runnerUp.points, key: hlbKey, force: true }, 4200);
+          else if (anyStreak3) window.__mascot.react('host_streak_leader', { name: anyStreak3.name, streak: anyStreak3.streak, key: hlbKey, force: true }, 4200);
+          else if (climber) window.__mascot.react('host_lb_climber', { name: climber.name, rank: climber.rank, key: hlbKey, force: true }, 4200);
+          else if (leader) window.__mascot.react('host_lb_hold', { name: leader.name, rank: 1, key: hlbKey, force: true }, 4200);
+          hostPrevLeaderId = leader ? leader.id : '';
+          hostPrevRanks = {}; activeP.forEach(p => { hostPrevRanks[p.id] = p.rank; });
+        }
         if (!isQuiz && window.__mascot && window.__mascot.react) {
           const hlbKey = 'hlb_' + currentState.sessionId + '_' + currentState.questionIndex;
           const activeP = (currentState.participants || []).filter(p => !p.disconnected);

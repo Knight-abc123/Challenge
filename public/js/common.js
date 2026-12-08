@@ -1235,3 +1235,111 @@ const ICONS = {
   google: `<svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>`,
   github: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55 0-.27-.01-1.18-.01-2.14-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>`
 };
+function launchPodiumConfetti() {
+  if (isAnimationsDisabled()) return;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'podium-confetti-canvas';
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = window.innerWidth, h = window.innerHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr; ctx.scale(dpr, dpr);
+  const colors = ['#facc15', '#38bdf8', '#f43f5e', '#4ade80', '#a78bfa', '#fb923c'];
+  const pieces = Array.from({ length: 85 }, () => ({
+    x: w * (0.15 + Math.random() * 0.7), y: h * (0.2 + Math.random() * 0.25),
+    vx: (Math.random() - 0.5) * 9, vy: -4 - Math.random() * 7,
+    sz: 5 + Math.random() * 6, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.25,
+    col: colors[Math.floor(Math.random() * colors.length)]
+  }));
+  const start = performance.now();
+  function tick(now) {
+    const elapsed = now - start;
+    ctx.clearRect(0, 0, w, h);
+    const alpha = elapsed > 2000 ? Math.max(0, 1 - (elapsed - 2000) / 700) : 1;
+    ctx.globalAlpha = alpha;
+    for (const p of pieces) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.26; p.vx *= 0.99; p.rot += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.col; ctx.fillRect(-p.sz / 2, -p.sz / 4, p.sz, p.sz * 0.55);
+      ctx.restore();
+    }
+    if (elapsed < 2700 && canvas.parentNode) requestAnimationFrame(tick);
+    else if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+  }
+  requestAnimationFrame(tick);
+}
+window.renderPodiumAndLeaderboard = function renderPodiumAndLeaderboard(container, data, opts = {}) {
+  if (!container || !data) return;
+  if (Array.isArray(container._podiumTimers)) { container._podiumTimers.forEach(clearTimeout); }
+  container._podiumTimers = [];
+  const all = (Array.isArray(data.participants) && data.participants.length) ? data.participants : (data.top5 || []);
+  const connected = all.filter(p => !p.disconnected);
+  const top3 = connected.slice(0, 3);
+  const topIds = new Set(top3.map(p => p.id));
+  const rest = all.filter(p => !topIds.has(p.id));
+  const totalQ = Math.max(1, Number(data.totalQuestions) || 1);
+  const medals = { 1: String.fromCodePoint(0x1F947), 2: String.fromCodePoint(0x1F948), 3: String.fromCodePoint(0x1F949) };
+  const order = top3.length >= 3 ? [top3[1], top3[0], top3[2]] : (top3.length === 2 ? [top3[1], top3[0]] : top3.slice());
+  const me = opts.myStudentId ? all.find(p => p.id === opts.myStudentId) : null;
+  container.innerHTML = [
+    '<div class="podium-stage">',
+    '  <button type="button" id="podiumSkipBtn" class="btn btn-secondary btn-sm podium-skip-btn">Skip</button>',
+    '  <div class="podium-header">',
+    '    <span class="podium-title-pill">' + escapeHtml(data.challengeName || 'Challenge') + '</span>',
+    '    <span class="podium-sub-pill">Podium</span>',
+    '  </div>',
+    '  <div class="podium-pillars">' + order.map(p => {
+      const r = p.rank || 1;
+      return '<div class="podium-col podium-rank-' + r + '" data-prank="' + r + '">' +
+        (r === 1 ? '<div class="podium-spotlight"></div>' : '') +
+        '<div class="podium-player-name">' + escapeHtml(p.name) + (opts.myStudentId && p.id === opts.myStudentId ? ' (You)' : '') + '</div>' +
+        '<div class="podium-pillar">' +
+          '<div class="podium-medal">' + (medals[r] || ('#' + r)) + '</div>' +
+          '<div class="podium-pts">' + (p.points || 0) + ' pts</div>' +
+          '<div class="podium-acc">' + (p.correctCount || 0) + ' out of ' + totalQ + '</div>' +
+          ((p.streak || 0) >= 3 ? '<span class="lb-streak-badge">&#128293; ' + p.streak + '</span>' : '') +
+        '</div></div>';
+    }).join('') + '</div>',
+    '  <div id="podiumRestWrap" class="podium-rest-wrap">',
+    (me ? '<div style="text-align:center;"><div class="podium-me-banner">' + (me.disconnected ? 'Disconnected' : ('You finished #' + me.rank + ' with ' + (me.points || 0) + ' pts!')) + '</div></div>' : ''),
+    (rest.length ? '<h3 style="margin:0 0 0.6rem;font-size:0.95rem;color:var(--text-secondary);">Rest of Leaderboard</h3><div class="leaderboard-list" style="margin-top:0;">' + rest.map(p => '<div class="lb-row"><div class="lb-left"><span class="lb-rank">' + (p.disconnected ? '&mdash;' : ('#' + p.rank)) + '</span><span class="lb-name">' + escapeHtml(p.name) + (opts.myStudentId && p.id === opts.myStudentId ? ' (You)' : '') + '</span>' + ((!p.disconnected && (p.streak || 0) >= 3) ? '<span class="lb-streak-badge">&#128293; ' + p.streak + '</span>' : '') + '</div><span class="lb-points">' + (p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : ((p.points || 0) + ' pts')) + '</span></div>').join('') + '</div>' : ''),
+    '    <div style="display:flex;justify-content:center;gap:0.65rem;flex-wrap:wrap;margin-top:1.2rem;">' + (opts.actionsHtml || '') + '</div>',
+    '  </div>',
+    '</div>'
+  ].join('');
+  const restWrap = document.getElementById('podiumRestWrap');
+  const skipBtn = document.getElementById('podiumSkipBtn');
+  function revealAllInstant(withConfetti) {
+    container._podiumTimers.forEach(clearTimeout); container._podiumTimers = [];
+    container.querySelectorAll('.podium-col').forEach(c => c.classList.add('is-risen', 'is-name-shown'));
+    if (restWrap) restWrap.classList.add('is-visible');
+    if (skipBtn) skipBtn.style.display = 'none';
+    if (withConfetti) launchPodiumConfetti();
+    if (opts.onTop1Revealed && top3[0]) opts.onTop1Revealed(top3[0]);
+    if (opts.onComplete) opts.onComplete();
+  }
+  if (skipBtn) skipBtn.addEventListener('click', () => revealAllInstant(false));
+  if (isAnimationsDisabled() || top3.length === 0) { revealAllInstant(false); return; }
+  const seq = [3, 2, 1].filter(rk => top3.some(p => p.rank === rk));
+  let delay = 420;
+  seq.forEach(rk => {
+    const col = container.querySelector('.podium-col[data-prank="' + rk + '"]');
+    const stepGap = rk === 1 ? 1250 : 1050;
+    container._podiumTimers.push(setTimeout(() => {
+      if (col) col.classList.add('is-risen');
+      container._podiumTimers.push(setTimeout(() => {
+        if (col) col.classList.add('is-name-shown');
+        if (rk === 1) {
+          launchPodiumConfetti();
+          if (opts.onTop1Revealed && top3[0]) opts.onTop1Revealed(top3[0]);
+        }
+      }, 420));
+    }, delay));
+    delay += stepGap;
+  });
+  container._podiumTimers.push(setTimeout(() => {
+    if (restWrap) restWrap.classList.add('is-visible');
+    if (skipBtn) skipBtn.style.display = 'none';
+    if (opts.onComplete) opts.onComplete();
+  }, delay + 520));
+};
