@@ -16,7 +16,7 @@ function replaceExact(file, label, oldStr, newStr) {
 function replaceIfNotYet(file, label, marker, oldStr, newStr) {
   const content = read(file);
   if (content.includes(marker)) {
-    console.log(`Already up to date: ${file} -> ${label}`);
+    console.log(`Already present: ${file} -> ${label}`);
     return;
   }
   replaceExact(file, label, oldStr, newStr);
@@ -27,12 +27,19 @@ replaceIfNotYet(
   'server.js',
   'block DMs to temporary students',
   'Cannot send direct messages to temporary students.',
-`      const studentId = ws.metabled options in initCustomSelect + upgraded Mascot Engine
+`      const studentId = ws.meta.sns in initCustomSelect
 replaceIfNotYet(
   'public/js/common.js',
   'custom select disabled options',
   "btn.classList.contains('is-disabled')",
-`    menu.innerHTML = opts.map(o => \`
+`    const opts = Array.from(selectEl.options);
+    const sel = opts.find(o => o.value === selectEl.value) || opts[0];
+    trigger.querySelector('.custom-select-label').textContent = sel ? sel.textContent : '';
+    trigger.disabled = Boolean(selectEl.disabled);
+    if (isCompact) {
+      trigger.classList.toggle('is-dm', Boolean(selectEl.value));
+    }
+    menu.innerHTML = opts.map(o => \`
       <button type="button" class="custom-select-option \${o.value === selectEl.value ? 'selected' : ''}" data-val="\${escapeHtml(o.value)}">
         <span>\${escapeHtml(o.textContent)}</span>
         \${o.value === selectEl.value ? '<span>&#10003;</span>' : ''}
@@ -47,7 +54,18 @@ replaceIfNotYet(
         selectEl.dispatchEvent(new Event('change', { bubbles: true }));
       });
     });`,
-`    menu.innerHTML = opts.map(o => \`
+`    const opts = Array.from(selectEl.options);
+    let sel = opts.find(o => o.value === selectEl.value && !o.disabled);
+    if (!sel) {
+      sel = opts.find(o => !o.disabled) || opts[0];
+      if (sel && selectEl.value !== sel.value) selectEl.value = sel.value;
+    }
+    trigger.querySelector('.custom-select-label').textContent = sel ? sel.textContent : '';
+    trigger.disabled = Boolean(selectEl.disabled);
+    if (isCompact) {
+      trigger.classList.toggle('is-dm', Boolean(selectEl.value));
+    }
+    menu.innerHTML = opts.map(o => \`
       <button type="button" class="custom-select-option \${o.value === selectEl.value ? 'selected' : ''} \${o.disabled ? 'is-disabled' : ''}" data-val="\${escapeHtml(o.value)}" \${o.disabled ? 'disabled aria-disabled="true"' : ''}>
         <span>\${escapeHtml(o.textContent)}</span>
         \${o.value === selectEl.value && !o.disabled ? '<span>&#10003;</span>' : ''}
@@ -65,72 +83,15 @@ replaceIfNotYet(
     });`
 );
 
-replaceIfNotYet(
-  'public/js/common.js',
-  'mascot companion engine',
-  'function resetSession()',
-`function initMascotCompanion() {
-  if (document.getElementById('mascotWidget')) return;
-
-  const mascotEl = document.createElement('div');
-  mascotEl.id = 'mascotWidget';
-  mascotEl.className = 'mascot-container';
-  mascotEl.innerHTML = \`
-    <div class="mascot-avatar" id="mascotAvatar">
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <path d="M50 15 C28 15 20 32 20 54 C20 74 32 85 50 85 C68 85 80 74 80 54 C80 32 72 15 50 15 Z" fill="#ffffff" stroke="#09090b" stroke-width="5"/>
-        <circle cx="38" cy="48" r="5" fill="#09090b"/>
-        <circle cx="62" cy="48" r="5" fill="#09090b"/>
-        <circle cx="40" cy="46" r="1.5" fill="#ffffff"/>
-        <circle cx="64" cy="46" r="1.5" fill="#ffffff"/>
-        <path d="M46 58 Q50 63 54 58" stroke="#09090b" stroke-width="4" stroke-linecap="round" fill="none"/>
-        <ellipse cx="32" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
-        <ellipse cx="68" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
-      </svg>
-    </div>
-    <div class="mascot-bubble" id="mascotBubble">
-      <span id="mascotText"></span>
-    </div>
-  \`;
-  document.body.appendChild(mascotEl);
-
-  const bubble = document.getElementById('mascotBubble');
-  const textEl = document.getElementById('mascotText');
-  let bubbleTimer = null;
-
-  bubble.addEventListener('click', () => bubble.classList.remove('show'));
-
-  function setVisible(show) {
-    const isHiddenPref = localStorage.getItem('hideMascot') === '1';
-    if (!show || isHiddenPref) {
-      mascotEl.classList.remove('visible');
-      bubble.classList.remove('show');
-    } else {
-      mascotEl.classList.add('visible');
-      mascotEl.classList.remove('hidden');
-    }
+// 3. public/js/common.js: Upgraded Mascot Companion Engine (with lb_rise / lb_dip / lb_podium)
+{
+  const cjs = read('public/js/common.js');
+  const startIdx = cjs.indexOf('function initMascotCompanion()');
+  const endMarker = cjs.indexOf('// NOOR-O AI Chatbot');
+  if (startIdx === -1 || endMarker === -1) {
+    throw new Error('Could not locate initMascotCompanion block in public/js/common.js');
   }
-
-  function say(msg, duration = 4200) {
-    if (localStorage.getItem('hideMascot') === '1') return;
-    mascotEl.classList.add('visible');
-    mascotEl.classList.remove('hidden');
-    textEl.textContent = msg;
-    bubble.classList.add('show');
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => { bubble.classList.remove('show'); }, duration);
-  }
-
-  function hideBubble() {
-    clearTimeout(bubbleTimer);
-    bubble.classList.remove('show');
-  }
-
-  window.__mascot = { setVisible, say, hideBubble };
-}
-
-document.addEventListener('DOMContentLoaded', () => initMascotCompanion());`,
-`function initMascotCompanion() {
+  const newMascotFn = `function initMascotCompanion() {
   if (document.getElementById('mascotWidget') || !document.body) return;
 
   const mascotEl = document.createElement('div');
@@ -237,23 +198,23 @@ document.addEventListener('DOMContentLoaded', () => initMascotCompanion());`,
       "Too close! Catch the next one early.",
       "Clock won that round—strike faster next!"
     ],
-    rank_up: [
-      "Moving up! You're #{rank} now!",
-      "Rank climb to #{rank}! Keep pushing!",
-      "Passing rivals—up to #{rank}!",
-      "Momentum! Climbing into #{rank}!"
+    lb_rise: [
+      "Point boost! +{delta} pts—up to #{rank}!",
+      "On the rise! #{rank} with +{delta} pts!",
+      "Climbing! +{delta} pts added—now #{rank}!",
+      "Momentum building! +{delta} pts, holding #{rank}!"
     ],
-    podium: [
-      "Top 3 energy! Holding #{rank}!",
-      "Podium spot #{rank}! Defend it!",
-      "Leading the pack at #{rank}!",
+    lb_podium: [
+      "Top 3 energy! Holding #{rank} (+{delta} pts)!",
+      "Podium spot #{rank}! +{delta} pts—defend it!",
+      "Leading the pack at #{rank} (+{delta} pts)!",
       "Stay sharp—you're #{rank} on the podium!"
     ],
-    leaderboard: [
-      "Currently #{rank}—one big round changes everything!",
-      "Every point counts—stay locked in at #{rank}!",
-      "Keep the pressure on from #{rank}!",
-      "Plenty of points left to grab!"
+    lb_dip: [
+      "Dipped to #{rank}—next round is yours!",
+      "Slipped in the standings (#{rank})—lock in for a comeback!",
+      "No rise that round at #{rank}—bounce back on the next!",
+      "Tough dip to #{rank}! One big answer flips this!"
     ],
     end_great: [
       "Phenomenal work! What a performance!",
@@ -292,6 +253,7 @@ document.addEventListener('DOMContentLoaded', () => initMascotCompanion());`,
     return list[idx]
       .replace(/\\{streak\\}/g, String(data.streak || 2))
       .replace(/\\{rank\\}/g, String(data.rank || 1))
+      .replace(/\\{delta\\}/g, String(data.delta || 0))
       .replace(/\\{points\\}/g, String(data.points || 0));
   }
 
@@ -396,10 +358,55 @@ document.addEventListener('DOMContentLoaded', () => initMascotCompanion());`,
 }
 
 if (document.body) initMascotCompanion();
-else document.addEventListener('DOMContentLoaded', () => initMascotCompanion());`
+else document.addEventListener('DOMContentLoaded', () => initMascotCompanion());
+
+`;
+  write('public/js/common.js', cjs.slice(0, startIdx) + newMascotFn + cjs.slice(endMarker));
+  console.log('Patched: public/js/common.js -> mascot companion engine');
+}
+
+// 4. public/js/common.js: Smooth uniform GPU fade+scale fullscreen transition (no FLIP text stretch)
+{
+  const cjs = read('public/js/common.js');
+  const fsStart = cjs.indexOf('  function clearInlineFlip()');
+  const fsEnd = cjs.indexOf('  function closePanelSmooth(');
+  if (fsStart !== -1 && fsEnd !== -1) {
+    const smoothFs = `  function clearInlineFlip() {
+    clearTimeout(flipTimer);
+    panel.style.transition = '';
+    panel.style.opacity = '';
+    panel.style.transform = '';
+    panel.style.transformOrigin = '';
+  }
+
+  function toggleFullscreenAnimated() {
+    clearInlineFlip();
+    const nextFs = !isFullscreen;
+    const applyState = () => {
+      isFullscreen = nextFs;
+      if (isFullscreen && window.innerWidth > 720) {
+        sidebarCollapsed = false;
+        panel.classList.remove('sidebar-collapsed');
+      }
+      syncFullscreenUI();
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+    };
+
+    if (isAnimationsDisabled()) {
+      applyState();
+      return;
+    }
+
+    panel.style.transition = 'opacity 0.11s ease, transform 0.11s ease';
+    patrast fix',
+  '.live-choice-btn.selected .choice-letter',
+`.live-choice-btn.selected { background: var(--accent) !important; border-color: var(--accent) !important; }
+.live-choice-btn.selected span, .live-choice-btn.selected div { color: var(--accent-text) !important; }`,
+`.live-choice-btn.selected { background: var(--accent) !important; border-color: var(--accent) !important; }
+.live-choice-btn.selected span, .live-choice-btn.selected div { color: var(--accent-text) !important; }
+.live-choice-btn.selected .choice-letter { background: var(--accent-text) !important; color: var(--accent) !important; }`
 );
 
-// 3. public/css/style.css: Disabled option + disabled chat bar + smooth mascot CSS
 replaceIfNotYet(
   'public/css/style.css',
   'disabled custom select option style',
@@ -407,55 +414,111 @@ replaceIfNotYet(
 `.custom-select-option.selected { background: var(--accent); color: var(--accent-text); }`,
 `.custom-select-option.selected { background: var(--accent); color: var(--accent-text); }
 .custom-select-option.is-disabled,
-.custom-select-option:disabled { opacity: 0.45; color: var(--text-muted); cursor: not-allowed; background: transparent !impor var(--ease), opacity 0.22s ease;
-}
-.mascot-container.visible { display: flex; }
-.mascot-container.hidden { opacity: 0; pointer-events: none; transform: translateY(20px) scale(0.9); }
-.mascot-avatar {
-  width: calc(6.2rem * var(--ui-scale));
-  height: calc(6.2rem * var(--ui-scale));
-  border-radius: 50%;
-  background: var(--surface);
-  border: calc(3px * var(--ui-scale)) solid var(--text);
-  box-shadow: var(--shadow-lg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: auto;
-  position: relative;
+.custom-select-option:disabled { opacity: 0.45; color: var(--text-muted); cursor: not-allowed; background: transparent !important; transform: none !important; }`
+);
+
+replaceIfNotYet(
+  'public/css/style.css',
+  'disabled chat input bar style',
+  '.chat-input-bar.is-disabled',
+`.chat-input-bar:focus-within { border-color: var(--text); box-shadow: 0 0 0 3px var(--focus-ring); background: var(--surface); }`,
+`.chat-input-bar:focus-within { border-color: var(--text); box-shadow: 0 0 0 3px var(--focus-ring); background: var(--surface); }
+.chat-input-bar.is-disabled,
+.chat-input-bar:has(textarea:disabled) { opacity: 0.55; background: var(--bg); border-color: var(--border); cursor: not-allowed; }
+.chat-input-bar.is-disabled textarea,
+.chat-input-bar textarea:disabled { cursor: not-allowed; color: var(--text-muted); }`
+);
+
+{
+  let css = read('public/css/style.css');
+  // Smooth animated NOOR-O AI sidebar & containment
+  if (!css.includes('contain: layout style;') && css.includes('.noor-ai-panel {')) {
+    css = css.replace(
+      '.noor-ai-panel {\n  position: fixed;',
+      '.noor-ai-panel {\n  contain: layout style;\n  position: fixed;'
+    );
+  }
+  if (!css.includes('transition: width 0.22s var(--ease)') && css.includes('.noor-ai-panel.is-fullscreen.sidebar-collapsed .noor-ai-sidebar')) {
+    css = css.replace(
+`.noor-ai-sidebar {
+  width: 15.5rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  display: none;
+  flex-direction: column;
+  padding: 0.55rem;
+  gap: 0.45rem;
   flex-shrink: 0;
+  min-height: 0;
 }
-.mascot-avatar svg { width: calc(4.4rem * var(--ui-scale)); height: calc(4.4rem * var(--ui-scale)); fill: currentColor; }
-.mascot-bubble {
-  position: absolute;
-  bottom: calc(100% - (1.15rem * var(--ui-scale)));
-  left: calc(100% - (0.55rem * var(--ui-scale)));
-  width: max-content;
-  max-width: min(calc(19.5rem * var(--ui-scale)), calc(100vw - 8.5rem));
-  background: var(--surface);
-  color: var(--text);
-  border: calc(2px * var(--ui-scale)) solid var(--text);
-  border-radius: calc(1.25rem * var(--ui-scale)) calc(1.25rem * var(--ui-scale)) calc(1.25rem * var(--ui-scale)) calc(0.25rem * var(--ui-scale));
-  padding: calc(0.75rem * var(--ui-scale)) calc(1.15rem * var(--ui-scale));
-  font-size: calc(0.96rem * var(--ui-scale));
-  font-weight: 700;
-  line-height: 1.35;
-  box-shadow: var(--shadow-lg);
-  pointer-events: auto;
-  opacity: 0;
-  visibility: hidden;
-  transform: translate3d(-8px, 10px, 0) scale(0.92);
-  transform-origin: bottom left;
-  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s linear 0.2s;
-  cursor: pointer;
+.noor-ai-panel.is-fullscreen .noor-ai-sidebar {
+  display: flex;
 }
-.mascot-bubble.show {
-  opacity: 1;
-  visibility: visible;
-  transform: translate3d(0, 0, 0) scale(1);
-  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s;
+.noor-ai-panel.is-fullscreen.sidebar-collapsed .noor-ai-sidebar {
+  display: none !important;
+}
+@media (max-width: 720px) {
+  .noor-ai-panel.is-fullscreen .noor-ai-sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(16.5rem, 82vw);
+    z-index: 10;
+    box-shadow: var(--shadow-lg);
+  }
 }`,
-`.mascot-container {
+`.noor-ai-sidebar {
+  width: 15.5rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  display: none;
+  flex-direction: column;
+  padding: 0.55rem;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: width 0.22s var(--ease), padding 0.22s var(--ease), opacity 0.18s ease, transform 0.22s var(--ease), border-width 0.22s ease;
+}
+.noor-ai-panel.is-fullscreen .noor-ai-sidebar {
+  display: flex;
+  opacity: 1;
+}
+.noor-ai-panel.is-fullscreen.sidebar-collapsed .noor-ai-sidebar {
+  width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 720px) {
+  .noor-ai-panel.is-fullscreen .noor-ai-sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(16.5rem, 82vw);
+    z-index: 10;
+    box-shadow: var(--shadow-lg);
+    transform: translate3d(0, 0, 0);
+  }
+  .noor-ai-panel.is-fullscreen.sidebar-collapsed .noor-ai-sidebar {
+    width: min(16.5rem, 82vw);
+    padding: 0.55rem;
+    border-width: 1px;
+    opacity: 0;
+    transform: translate3d(-108%, 0, 0);
+    pointer-events: none;
+  }
+}`
+    );
+  }
+  // Smooth mascot CSS block
+  if (!css.includes('@keyframes mascotHop')) {
+    const mStart = css.indexOf('.mascot-container {');
+    const mEnd = css.indexOf('/* NOOR-O AI Floating Action Button */');
+    if (mStart === -1 || mEnd === -1) throw new Error('Could not find mascot CSS block in style.css');
+    const smoothMascotCss = `.mascot-container {
   position: fixed;
   bottom: calc(5.2rem * var(--ui-scale));
   left: calc(1rem * var(--ui-scale));
@@ -541,10 +604,16 @@ replaceIfNotYet(
   pointer-events: auto;
   transform: translate3d(0, 0, 0) scale(1);
   transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s;
-}`
-);
+}
 
-// 4. public/host.html: Label (temp), disable temp students in dropdown, guard sendHostChat
+`;
+    css = css.slice(0, mStart) + smoothMascotCss + css.slice(mEnd);
+  }
+  write('public/css/style.css', css);
+  console.log('Patched: public/css/style.css -> smooth sidebar, fullscreen, and mascot');
+}
+
+// 6. public/host.html: Label (temp), disable temp students in dropdown, guard sendHostChat
 replaceIfNotYet(
   'public/host.html',
   'guard sendHostChat against temp DMs',
@@ -619,11 +688,11 @@ replaceIfNotYet(
     }`
 );
 
-// 5. public/student.html: Mascot engine hooks + read-only temp chat
+// 7. public/student.html: Mascot engine hooks + leaderboard rise/dip toasts + read-only temp chat
 replaceIfNotYet(
   'public/student.html',
-  'mascot remarks & streak tracking',
-  'mascotStreak',
+  'mascot remarks & streak/points tracking',
+  'mascotPrevPoints',
 `    function pickRandom(arr) {
       return arr[Math.floor(Math.random() * arr.length)];
     }
@@ -690,11 +759,13 @@ replaceIfNotYet(
     }`,
 `    let mascotStreak = 0;
     let mascotPrevRank = null;
+    let mascotPrevPoints = null;
     let mascotActiveSessionId = '';
 
     function resetMascotTracking() {
       mascotStreak = 0;
       mascotPrevRank = null;
+      mascotPrevPoints = null;
       mascotActiveSessionId = '';
       if (window.__mascot && window.__mascot.resetSession) window.__mascot.resetSession();
     }
@@ -774,14 +845,16 @@ replaceIfNotYet(
           }`
 );
 
-replaceExact(
+replaceIfNotYet(
   'public/student.html',
   'remove duplicate solo end remark',
+  'solo_end_removed_dup',
 `          renderStudentGame();
           if (finishedState.challengeType !== 'quiz') {
             mascotRemarkForEnd(d.correctCount, d.totalQuestions);
           }`,
-`          renderStudentGame();`
+`          // solo_end_removed_dup: handled once in renderStudentGame()
+          renderStudentGame();`
 );
 
 replaceIfNotYet(
@@ -829,9 +902,10 @@ replaceIfNotYet(
         : (canSendChat ? 'Message teacher...' : 'Chat disabled during active question...');`
 );
 
-replaceExact(
+replaceIfNotYet(
   'public/student.html',
   'pass finKey to mascotRemarkForEnd',
+  'mascotRemarkForEnd(corrCnt, finishedState.totalQuestions, finKey)',
 `          mascotRemarkForEnd(corrCnt, finishedState.totalQuestions);`,
 `          mascotRemarkForEnd(corrCnt, finishedState.totalQuestions, finKey);`
 );
@@ -848,7 +922,7 @@ replaceIfNotYet(
 `      if (!studentState || !studentState.active || !studentState.joined) {
         if (window.__mascot) window.__mascot.setVisible(false);
         resetMascotTracking();
-        if (window.__noorAi) window.__mascot.setVisible(true);
+        if (window.__noorAi) window.__noorAi.setVisible(true);
         doubleOverlay.classList.remove('active');
         studentExitBtn.style.display = 'none';`
 );
@@ -957,16 +1031,17 @@ replaceIfNotYet(
         }`
 );
 
-replaceExact(
+replaceIfNotYet(
   'public/student.html',
   'pass bdKey to mascotRemarkForResult',
+  'mascotRemarkForResult(Boolean(res && res.isCorrect), Boolean(res && res.choice), bdKey)',
 `          mascotRemarkForResult(Boolean(res && res.isCorrect), Boolean(res && res.choice));`,
 `          mascotRemarkForResult(Boolean(res && res.isCorrect), Boolean(res && res.choice), bdKey);`
 );
 
 replaceIfNotYet(
   'public/student.html',
-  'leaderboard rank-up / podium mascot reactions',
+  'leaderboard rise/dip mascot reactions',
   'lbMascotKey',
 `      if (studentState.status === 'leaderboard') {
         const lb = studentState.leaderboard;
@@ -978,13 +1053,20 @@ replaceIfNotYet(
         const lbKey = \`\${studentState.questionIndex}_\${lb.top5.map(x => \`\${x.id}:\${x.points}:\${x.disconnected ? 1 : 0}\`).join(',')}\`;
         if (!isQuiz && me && window.__mascot && window.__mascot.react) {
           const lbMascotKey = \`lb_\${studentState.sessionId}_\${studentState.questionIndex}\`;
-          if (mascotPrevRank !== null && me.rank < mascotPrevRank) {
-            window.__mascot.react('rank_up', { rank: me.rank, key: lbMascotKey });
-          } else if (me.rank <= 3) {
-            window.__mascot.react('podium', { rank: me.rank, key: lbMascotKey });
+          const curPts = Number(me.points) || 0;
+          const prevPts = mascotPrevPoints !== null ? mascotPrevPoints : 0;
+          const delta = curPts - prevPts;
+          const rankImproved = mascotPrevRank !== null && me.rank < mascotPrevRank;
+          const rankDipped = mascotPrevRank !== null && me.rank > mascotPrevRank;
+
+          if (rankDipped || delta <= 0) {
+            window.__mascot.react('lb_dip', { rank: me.rank, delta: Math.max(0, delta), key: lbMascotKey, force: true }, 4000);
+          } else if (me.rank <= 3 && !rankImproved) {
+            window.__mascot.react('lb_podium', { rank: me.rank, delta, key: lbMascotKey, force: true }, 4000);
           } else {
-            window.__mascot.react('leaderboard', { rank: me.rank, key: lbMascotKey });
+            window.__mascot.react('lb_rise', { rank: me.rank, delta, key: lbMascotKey, force: true }, 4000);
           }
+          mascotPrevPoints = curPts;
           mascotPrevRank = me.rank;
         }`
 );
@@ -1018,9 +1100,13 @@ replaceIfNotYet(
           }`
 );
 
-// 6. Bump cache version (?v=31) across all HTML pages
+// 8. Bump ?v=32 across all HTML pages and sw.js (if present)
 for (const f of fs.readdirSync('public').filter(x => x.endsWith('.html'))) {
   const fp = path.join('public', f);
-  write(fp, read(fp).replace(/\?v=\d+/g, '?v=31'));
+  write(fp, read(fp).replace(/\?v=\d+/g, '?v=32'));
 }
-console.log('Updated all HTML asset links to ?v=31');
+if (fs.existsSync('public/sw.js')) {
+  const sw = read('public/sw.js').replace(/(['"])([^'"]*?)-v?\d+\1/g, '$1$2-v32$1');
+  write('public/sw.js', sw);
+}
+console.log('Updated all asset versions to ?v=32');
