@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -16,7 +17,9 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -27,6 +30,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -39,6 +43,7 @@ public class MainActivity extends Activity {
     private static final String BASE_URL = "https://challenge.503305404.xyz";
     private static final int FILE_CHOOSER_REQ = 1001;
 
+    private FrameLayout rootLayout;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingOAuthJs = null;
@@ -50,7 +55,7 @@ public class MainActivity extends Activity {
 
         boolean systemNight = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
-        applySystemBars(systemNight ? "#09090b" : "#f4f4f6", systemNight);
+        String initialBg = systemNight ? "#09090b" : "#f4f4f6";
 
         if (Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -62,9 +67,29 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
         else startService(svc);
 
+        rootLayout = new FrameLayout(this);
+        rootLayout.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor(systemNight ? "#09090b" : "#f4f4f6"));
-        setContentView(webView);
+        webView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        rootLayout.addView(webView);
+        setContentView(rootLayout);
+
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            rootLayout.setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsets.CONSUMED;
+            });
+            rootLayout.requestApplyInsets();
+        }
+
+        applySystemBars(initialBg, systemNight);
 
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
@@ -160,18 +185,18 @@ public class MainActivity extends Activity {
             window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
             window.setBackgroundDrawable(new ColorDrawable(color));
             window.getDecorView().setBackgroundColor(color);
-            if (webView != null) {
-                webView.setBackgroundColor(color);
-            }
-
-            window.setStatusBarColor(color);
-            window.setNavigationBarColor(color);
+            if (rootLayout != null) rootLayout.setBackgroundColor(color);
+            if (webView != null) webView.setBackgroundColor(color);
 
             if (Build.VERSION.SDK_INT >= 29) {
+                window.setStatusBarContrastEnforced(false);
                 window.setNavigationBarContrastEnforced(false);
             }
 
             if (Build.VERSION.SDK_INT >= 30) {
+                window.setDecorFitsSystemWindows(false);
+                window.setStatusBarColor(Color.TRANSPARENT);
+                window.setNavigationBarColor(Color.TRANSPARENT);
                 WindowInsetsController insetsController = window.getInsetsController();
                 if (insetsController != null) {
                     int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
@@ -179,6 +204,8 @@ public class MainActivity extends Activity {
                     insetsController.setSystemBarsAppearance(isDark ? 0 : mask, mask);
                 }
             } else {
+                window.setStatusBarColor(color);
+                window.setNavigationBarColor(color);
                 View decor = window.getDecorView();
                 int flags = decor.getSystemUiVisibility();
                 if (isDark) {
