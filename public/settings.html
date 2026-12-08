@@ -8,23 +8,7 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'),bg=({light:{standard:'#f4f4f6',high:'#ffffff',soft:'#ecebe7'},dark:{standard:'#09090b',high:'#000000',soft:'#18181b'}}[t][c]||'#09090b'),d=document.documentElement;d.setAttribute('data-theme',t);d.setAttribute('data-contrast',c);d.setAttribute('data-no-anim',a);d.style.backgroundColor=bg;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',bg);var cs=document.querySelector('meta[name="color-scheme"]');if(cs)cs.setAttribute('content',t);var s=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(s)s.setAttribute('content',t==='dark'?'black-translucent':'default');try{if(window.AndroidBridge&&typeof window.AndroidBridge.setSystemBarsColor==='function')window.AndroidBridge.setSystemBarsColor(bg,t==='dark');}catch(e){}})();</script>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=39" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=39" />
-  <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png?v=39" />
-  <link rel="stylesheet" href="/css/style.css?v=39" />
-</head>
-<body>
-  <header class="top-bar-wrap">
-    <div class="top-pill">
-      <div class="top-left">
-        <a id="settingsHomeBtn" href="/challenges" class="icon-btn" aria-label="Home" title="Home">
-          <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-        </a>
-        <h1 class="top-title">Settings</h1>
-      </div>
-      <div class="top-actions">
-        <a id="settingsSelfBtn" href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'),bg=({light:{standard:'#f4f4f6',high:'#ffffff',soft:'#ecebe7'},dark:{standard:'#09090b',high:'#000000',soft:'#18181b'}}[t][c]||'#09090b'),d=document.documentElement;d.setAttribute('data-theme',t);d.setAttribute('data-contrast',c);d.setAttribute('data-no-a      <a id="settingsSelfBtn" href="/settings" class="icon-btn" aria-label="Settings" title="Settings">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
         </a>
       </div>
@@ -66,7 +50,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=39"></script>
+  <script src="/js/common.js?v=41"></script>
   <script>
     initDisplayControls();
     const params = new URLSearchParams(location.search);
@@ -197,18 +181,18 @@
                 <span class="toggle-slider"></span>
               </label>
             </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border);">
-  <div>
-    <strong style="font-size:0.9rem;display:block;">NOOR-O Live Companion</strong>
-    <span style="font-size:0.78rem;color:var(--text-secondary);">
-      ${isStudentMode ? 'Show NOOR-O study partner during live MCQ challenges.' : 'Show NOOR-O live commentator during hosted MCQ challenges.'}
-    </span>
-  </div>
-  <label class="toggle-switch">
-    <input type="checkbox" id="toggleMascot" ${liveCompanionOn ? 'checked' : ''} />
-    <span class="toggle-slider"></span>
-  </label>
-</div>
+            ${isStudentMode ? `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border);">
+                <div>
+                  <strong style="font-size:0.9rem;display:block;">NOOR-O Live Companion</strong>
+                  <span style="font-size:0.78rem;color:var(--text-secondary);">Show NOOR-O study partner during live MCQ challenges.</span>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="toggleMascot" ${liveCompanionOn ? 'checked' : ''} />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            ` : ''}
           </div>
         </section>
       `;
@@ -228,6 +212,39 @@
             <button type="button" class="nav-pill ${pref === 'auto' ? 'active' : ''}" data-theme-pref="auto">Auto</button>
             <button type="button" class="nav-pill ${pref === 'light' ? 'active' : ''}" data-theme-pref="light">Light</button>
             <button type="button" class="nav-pill ${pref === 'dark' ? 'active' : ''}" data-theme-pref="dark">Dark</button>
+          </div>
+        </section>
+      `;
+    }
+
+    function isAndroidUser() {
+      if (typeof window !== 'undefined' && window.AndroidBridge) return true;
+      if (typeof navigator !== 'undefined') {
+        if (navigator.userAgentData && navigator.userAgentData.platform === 'Android') return true;
+        if (/Android/i.test(navigator.userAgent || '')) return true;
+      }
+      return false;
+    }
+
+    function renderMaterialYouCard() {
+      if (!isAndroidUser()) return '';
+      const active = getMaterialYouPref();
+      return `
+        <section class="panel-card" id="materialYouSection">
+          <div class="panel-title-row" style="margin-bottom:0;">
+            <div>
+              <div style="display:flex;align-items:center;gap:0.45rem;">
+                <h2 class="panel-title">Material You</h2>
+                <span class="badge">Android</span>
+              </div>
+              <span style="font-size:0.78rem;color:var(--text-secondary);display:block;margin-top:0.2rem;">
+                Match app colors and launcher icon to your phone wallpaper palette.
+              </span>
+            </div>
+            <label class="toggle-switch" title="Toggle Material You colors">
+              <input type="checkbox" id="toggleMaterialYou" ${active ? 'checked' : ''} />
+              <span class="toggle-slider"></span>
+            </label>
           </div>
         </section>
       `;
@@ -337,6 +354,7 @@
         </section>
         ${renderNoorCards()}
         ${renderThemeCard()}
+        ${renderMaterialYouCard()}
         ${renderAccessibilityCard()}
         ${renderNotificationsToggleCard()}
       `;
@@ -464,6 +482,14 @@
           localStorage.setItem('hideMascot', hide ? '1' : '0');
           syncPreferencesToServer({ hideMascot: hide });
           showToast(tMascot.checked ? 'NOOR-O Live Companion enabled!' : 'NOOR-O Live Companion hidden');
+        });
+      }
+
+      const tMaterialYou = document.getElementById('toggleMaterialYou');
+      if (tMaterialYou) {
+        tMaterialYou.addEventListener('change', () => {
+          setMaterialYouPref(tMaterialYou.checked);
+          showToast(tMaterialYou.checked ? 'Material You colors enabled!' : 'Material You colors disabled');
         });
       }
 
