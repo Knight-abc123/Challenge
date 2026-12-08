@@ -83,13 +83,13 @@ replaceIfNotYet(
     });`
 );
 
-// 3. public/js/common.js: Upgraded Mascot Companion Engine (with lb_rise / lb_dip / lb_podium)
+// 3. public/js/common.js: Upgraded Kahoot-style Mascot Companion Engine (located by function names)
 {
   const cjs = read('public/js/common.js');
   const startIdx = cjs.indexOf('function initMascotCompanion()');
-  const endMarker = cjs.indexOf('// NOOR-O AI Chatbot');
+  const endMarker = cjs.indexOf('function initNoorAiAssistant(');
   if (startIdx === -1 || endMarker === -1) {
-    throw new Error('Could not locate initMascotCompanion block in public/js/common.js');
+    throw new Error('Could not locate initMascotCompanion..initNoorAiAssistant in public/js/common.js');
   }
   const newMascotFn = `function initMascotCompanion() {
   if (document.getElementById('mascotWidget') || !document.body) return;
@@ -121,66 +121,16 @@ replaceIfNotYet(
   const textEl = document.getElementById('mascotText');
 
   let bubbleTimer = null;
+  let queuedTimer = null;
   let hopTimer = null;
   let sessionActive = false;
   let lastMsg = '';
   let lastMsgAt = 0;
+  let bubbleShownAt = 0;
   const seenKeys = new Set();
   const lastPickedByEvent = {};
 
-  const POOLS = {
-    lobby: [
-      "Warming up! Stay sharp.",
-      "Lock in—it's almost go time!",
-      "Take a breath, you've got this!",
-      "Eyes on the screen, fingers ready!",
-      "Ready to climb to #1?"
-    ],
-    double_anim: [
-      "DOUBLE POINTS! Make it count!",
-      "2x points incoming—focus up!",
-      "Big points on the line right now!",
-      "Clutch round! 2x multiplier active!"
-    ],
-    question: [
-      "Read carefully, then strike!",
-      "Speed + accuracy = big points!",
-      "Trust your gut!",
-      "You know this one—let's go!",
-      "Quick eyes, steady tap!",
-      "Stay sharp—clock's ticking!"
-    ],
-    speed_fast: [
-      "Whoa, lightning fast!",
-      "Speedy reflexes! Instant lock-in!",
-      "Blink and you'd miss that speed!",
-      "Zero hesitation—love the confidence!",
-      "Rocket fingers! Let's see how it lands!"
-    ],
-    speed_clutch: [
-      "Phew! Right before the buzzer!",
-      "Clutch last-second lock-in!",
-      "Just in the nick of time!",
-      "Buzzer-beater! Heart racing!",
-      "Saved it at the final second!"
-    ],
-    speed_steady: [
-      "Taking time to think it through—smart!",
-      "Steady and thoughtful pacing!",
-      "Solid focus! Fingers crossed...",
-      "Answer locked! Let's see the reveal!",
-      "Measured and calm—nice!"
-    ],
-    correct: [
-      "Boom! Spot on!",
-      "Clean hit! Keep that rolling!",
-      "Nailed it! Big points!",
-      "Too easy for you!",
-      "Sharp! Right on the money!",
-      "Bullseye! Great read!"
-    ],
-    streak: [
-      "On fire! {streak} in a row!",
+  cone! {streak} in a row!",
       "Unstoppable! {streak}-question streak!",
       "Pure momentum—{streak} straight!",
       "{streak}x streak! Nobody's catching you!",
@@ -268,6 +218,7 @@ replaceIfNotYet(
 
   function hideBubble() {
     clearTimeout(bubbleTimer);
+    clearTimeout(queuedTimer);
     bubble.classList.remove('show');
   }
 
@@ -282,6 +233,20 @@ replaceIfNotYet(
       mascotEl.classList.add('visible');
       mascotEl.classList.remove('hidden');
     }
+  }
+
+  function displayBubbleNow(clean, duration) {
+    if (!sessionActive || localStorage.getItem('hideMascot') === '1') return;
+    lastMsg = clean;
+    lastMsgAt = Date.now();
+    bubbleShownAt = lastMsgAt;
+    mascotEl.classList.add('visible');
+    mascotEl.classList.remove('hidden');
+    textEl.textContent = clean;
+    bubble.classList.add('show');
+    triggerHop();
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), duration);
   }
 
   function say(msg, duration = 3800, opts = {}) {
@@ -305,16 +270,14 @@ replaceIfNotYet(
       return false;
     }
 
-    lastMsg = clean;
-    lastMsgAt = now;
-    mascotEl.classList.add('visible');
-    mascotEl.classList.remove('hidden');
-    textEl.textContent = clean;
-    bubble.classList.add('show');
-    triggerHop();
-
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), duration);
+    clearTimeout(queuedTimer);
+    const minReadMs = opts.immediate ? 0 : 1600;
+    const elapsedSinceShown = now - bubbleShownAt;
+    if (bubble.classList.contains('show') && elapsedSinceShown < minReadMs) {
+      queuedTimer = setTimeout(() => displayBubbleNow(clean, duration), minReadMs - elapsedSinceShown);
+    } else {
+      displayBubbleNow(clean, duration);
+    }
     return true;
   }
 
@@ -324,6 +287,7 @@ replaceIfNotYet(
     return say(line, duration, {
       key: data ? data.key : undefined,
       force: Boolean(data && data.force),
+      immediate: Boolean(data && data.immediate),
       cooldown: (data && data.cooldown !== undefined) ? data.cooldown : 3500
     });
   }
@@ -332,6 +296,7 @@ replaceIfNotYet(
     seenKeys.clear();
     lastMsg = '';
     lastMsgAt = 0;
+    bubbleShownAt = 0;
     hideBubble();
   }
 
@@ -344,7 +309,7 @@ replaceIfNotYet(
     e.stopPropagation();
     if (!sessionActive) return;
     if (bubble.classList.contains('show')) hideBubble();
-    else react('tap', { force: true, cooldown: 0 }, 3000);
+    else react('tap', { force: true, immediate: true, cooldown: 0 }, 3000);
   });
 
   avatar.addEventListener('keydown', e => {
@@ -362,10 +327,10 @@ else document.addEventListener('DOMContentLoaded', () => initMascotCompanion());
 
 `;
   write('public/js/common.js', cjs.slice(0, startIdx) + newMascotFn + cjs.slice(endMarker));
-  console.log('Patched: public/js/common.js -> mascot companion engine');
+  console.log('Patched: public/js/common.js -> Kahoot-style mascot engine');
 }
 
-// 4. public/js/common.js: Smooth uniform GPU fade+scale fullscreen transition (no FLIP text stretch)
+// 4. public/js/common.js: Smooth uniform GPU fade+scale fullscreen transition
 {
   const cjs = read('public/js/common.js');
   const fsStart = cjs.indexOf('  function clearInlineFlip()');
@@ -398,7 +363,34 @@ else document.addEventListener('DOMContentLoaded', () => initMascotCompanion());
     }
 
     panel.style.transition = 'opacity 0.11s ease, transform 0.11s ease';
-    patrast fix',
+    panel.style.opacity = '0';
+    panel.style.transform = 'translate3d(0, 0, 0) scale(0.96)';
+
+    flipTimer = setTimeout(() => {
+      applyState();
+      panel.style.transition = 'none';
+      panel.style.opacity = '0';
+      panel.style.transform = 'translate3d(0, 8px, 0) scale(0.97)';
+      void panel.offsetWidth;
+      requestAnimationFrame(() => {
+        panel.style.transition = 'opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)';
+        panel.style.opacity = '1';
+        panel.style.transform = 'translate3d(0, 0, 0) scale(1)';
+        flipTimer = setTimeout(clearInlineFlip, 220);
+      });
+    }, 110);
+  }
+
+`;
+    write('public/js/common.js', cjs.slice(0, fsStart) + smoothFs + cjs.slice(fsEnd));
+    console.log('Patched: public/js/common.js -> smooth NOOR-O fullscreen transition');
+  }
+}
+
+// 5. public/css/style.css: Selected choice letter contrast + disabled styles + smooth NOOR-O & mascot CSS
+replaceIfNotYet(
+  'public/css/style.css',
+  'selected choice-letter contrast fix',
   '.live-choice-btn.selected .choice-letter',
 `.live-choice-btn.selected { background: var(--accent) !important; border-color: var(--accent) !important; }
 .live-choice-btn.selected span, .live-choice-btn.selected div { color: var(--accent-text) !important; }`,
@@ -431,7 +423,6 @@ replaceIfNotYet(
 
 {
   let css = read('public/css/style.css');
-  // Smooth animated NOOR-O AI sidebar & containment
   if (!css.includes('contain: layout style;') && css.includes('.noor-ai-panel {')) {
     css = css.replace(
       '.noor-ai-panel {\n  position: fixed;',
@@ -513,7 +504,6 @@ replaceIfNotYet(
 }`
     );
   }
-  // Smooth mascot CSS block
   if (!css.includes('@keyframes mascotHop')) {
     const mStart = css.indexOf('.mascot-container {');
     const mEnd = css.indexOf('/* NOOR-O AI Floating Action Button */');
@@ -571,31 +561,7 @@ replaceIfNotYet(
   0% { transform: translateY(0) scale(1); }
   35% { transform: translateY(-7px) scale(1.06) rotate(-4deg); }
   70% { transform: translateY(1px) scale(0.98) rotate(2deg); }
-  100% { transform: translateY(0) scale(1) rotate(0deg); }
-}
-.mascot-avatar svg { width: calc(4rem * var(--ui-scale)); height: calc(4rem * var(--ui-scale)); fill: currentColor; }
-.mascot-bubble {
-  position: absolute;
-  bottom: calc(100% - (1.05rem * var(--ui-scale)));
-  left: calc(100% - (0.5rem * var(--ui-scale)));
-  width: max-content;
-  max-width: min(calc(18.5rem * var(--ui-scale)), calc(100vw - 8rem));
-  background: var(--surface);
-  color: var(--text);
-  border: calc(2px * var(--ui-scale)) solid var(--text);
-  border-radius: calc(1.2rem * var(--ui-scale)) calc(1.2rem * var(--ui-scale)) calc(1.2rem * var(--ui-scale)) calc(0.25rem * var(--ui-scale));
-  padding: calc(0.68rem * var(--ui-scale)) calc(1.05rem * var(--ui-scale));
-  font-size: calc(0.92rem * var(--ui-scale));
-  font-weight: 700;
-  line-height: 1.35;
-  word-break: break-word;
-  box-shadow: var(--shadow-lg);
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transform: translate3d(-8px, 10px, 0) scale(0.92);
-  transform-origin: bottom left;
-  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s linear 0.2s;
+  100% { transform: transity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s linear 0.2s;
   cursor: pointer;
 }
 .mascot-bubble.show {
@@ -610,7 +576,7 @@ replaceIfNotYet(
     css = css.slice(0, mStart) + smoothMascotCss + css.slice(mEnd);
   }
   write('public/css/style.css', css);
-  console.log('Patched: public/css/style.css -> smooth sidebar, fullscreen, and mascot');
+  console.log('Patched: public/css/style.css -> contrast, sidebar, fullscreen, mascot');
 }
 
 // 6. public/host.html: Label (temp), disable temp students in dropdown, guard sendHostChat
@@ -688,11 +654,11 @@ replaceIfNotYet(
     }`
 );
 
-// 7. public/student.html: Mascot engine hooks + leaderboard rise/dip toasts + read-only temp chat
+// 7. public/student.html: Calm Kahoot mascot engine + leaderboard rise/dip + read-only temp chat
 replaceIfNotYet(
   'public/student.html',
   'mascot remarks & streak/points tracking',
-  'mascotPrevPoints',
+  'pendingMascotSpeedTimer',
 `    function pickRandom(arr) {
       return arr[Math.floor(Math.random() * arr.length)];
     }
@@ -761,8 +727,17 @@ replaceIfNotYet(
     let mascotPrevRank = null;
     let mascotPrevPoints = null;
     let mascotActiveSessionId = '';
+    let pendingMascotSpeedTimer = null;
+
+    function clearPendingMascotSpeed() {
+      if (pendingMascotSpeedTimer) {
+        clearTimeout(pendingMascotSpeedTimer);
+        pendingMascotSpeedTimer = null;
+      }
+    }
 
     function resetMascotTracking() {
+      clearPendingMascotSpeed();
       mascotStreak = 0;
       mascotPrevRank = null;
       mascotPrevPoints = null;
@@ -770,21 +745,30 @@ replaceIfNotYet(
       if (window.__mascot && window.__mascot.resetSession) window.__mascot.resetSession();
     }
 
-    function mascotRemarkForSpeed(timeLeft, duration, key) {
+    function mascotRemarkForSpeed(timeLeft, duration, key, immediate = false) {
+      clearPendingMascotSpeed();
       if (!window.__mascot || !window.__mascot.react) return;
       const dur = Math.max(1, Number(duration) || 20);
       const elapsed = Math.max(0, dur - (Number(timeLeft) || 0));
       const ratio = elapsed / dur;
-      if (timeLeft <= 3 || ratio >= 0.8) {
-        window.__mascot.react('speed_clutch', { key, force: true });
-      } else if (ratio <= 0.25 || elapsed <= 3.5) {
-        window.__mascot.react('speed_fast', { key, force: true });
+      const ev = (timeLeft <= 3 || ratio >= 0.8)
+        ? 'speed_clutch'
+        : ((ratio <= 0.25 || elapsed <= 3.5) ? 'speed_fast' : 'speed_steady');
+      if (immediate) {
+        window.__mascot.react(ev, { key, force: true, immediate: true });
       } else {
-        window.__mascot.react('speed_steady', { key, force: true });
+        // Delay 950ms so if breakdown arrives immediately, we don't flash & overwrite
+        pendingMascotSpeedTimer = setTimeout(() => {
+          pendingMascotSpeedTimer = null;
+          if (studentState && studentState.status === 'question' && window.__mascot && window.__mascot.react) {
+            window.__mascot.react(ev, { key, force: true, immediate: true });
+          }
+        }, 950);
       }
     }
 
     function mascotRemarkForResult(isCorrect, hadChoice, key) {
+      clearPendingMascotSpeed();
       if (!window.__mascot || !window.__mascot.react) return;
       if (isCorrect) {
         mascotStreak += 1;
@@ -804,6 +788,7 @@ replaceIfNotYet(
     }
 
     function mascotRemarkForEnd(correctCount, totalQuestions, key) {
+      clearPendingMascotSpeed();
       if (!window.__mascot || !window.__mascot.react) return;
       const total = Math.max(1, Number(totalQuestions) || 1);
       const acc = (Number(correctCount) || 0) / total;
@@ -826,7 +811,7 @@ replaceIfNotYet(
               mascotRemarkForSpeed(Math.max(0, dur - elapsedSec), dur);`,
 `              const elapsedSec = (performance.now() - soloQuestionStartMs) / 1000;
               const dur = Number(q.duration) || 20;
-              mascotRemarkForSpeed(Math.max(0, dur - elapsedSec), dur, \`solo_spd_\${soloSession.challengeId}_\${soloSession.currentIndex}\`);`
+              mascotRemarkForSpeed(Math.max(0, dur - elapsedSec), dur, \`solo_spd_\${soloSession.challengeId}_\${soloSession.currentIndex}\`, true);`
 );
 
 replaceIfNotYet(
@@ -841,7 +826,7 @@ replaceIfNotYet(
 `          if (!isQuiz && q.isMultiple) {
             const elapsedSec = (performance.now() - soloQuestionStartMs) / 1000;
             const dur = Number(q.duration) || 20;
-            mascotRemarkForSpeed(Math.max(0, dur - elapsedSec), dur, \`solo_mspd_\${soloSession.challengeId}_\${soloSession.currentIndex}\`);
+            mascotRemarkForSpeed(Math.max(0, dur - elapsedSec), dur, \`solo_mspd_\${soloSession.challengeId}_\${soloSession.currentIndex}\`, true);
           }`
 );
 
@@ -929,7 +914,7 @@ replaceIfNotYet(
 
 replaceIfNotYet(
   'public/student.html',
-  'lobby and double_anim mascot reactions',
+  'lobby mascot reaction & session reset',
   'mascotActiveSessionId !== studentState.sessionId',
 `      doubleOverlay.classList.toggle('active', studentState.status === 'double_anim');
 
@@ -950,13 +935,10 @@ replaceIfNotYet(
       }
 
       doubleOverlay.classList.toggle('active', studentState.status === 'double_anim');
-      if (!isQuiz && studentState.status === 'double_anim' && window.__mascot && window.__mascot.react) {
-        window.__mascot.react('double_anim', { key: \`dbl_\${studentState.sessionId}_\${studentState.questionIndex}\`, force: true }, 2600);
-      }
 
       if (studentState.status === 'lobby') {
         if (!isQuiz && window.__mascot && window.__mascot.react) {
-          window.__mascot.react('lobby', { key: \`lobby_\${studentState.sessionId}\` });
+          window.__mascot.react('lobby', { key: \`lobby_\${studentState.sessionId}\`, immediate: true });
         }
         gameView.innerHTML = \`
           <div style="text-align:center;padding:1.5rem 0.5rem;">
@@ -972,63 +954,24 @@ replaceIfNotYet(
 
 replaceIfNotYet(
   'public/student.html',
-  'live question & speed keys mascot reactions',
+  'live speed remark keys (delayed 950ms)',
   'live_spd_',
-`        if (!answered) {
-          if (isMulti) {
-            gameView.querySelectorAll('.student-ans-btn').forEach(btn => {
-              btn.addEventListener('click', () => {
-                const c = btn.dataset.choice;
-                if (multiAnswerPicks.includes(c)) multiAnswerPicks = multiAnswerPicks.filter(x => x !== c);
-                else if (multiAnswerPicks.length < 3) multiAnswerPicks.push(c);
-                else showToast('Maximum 3 answers', true);
-                btn.classList.toggle('selected', multiAnswerPicks.includes(c));
-              });
-            });
-            document.getElementById('submitMultiBtn').addEventListener('click', () => {
-              if (multiAnswerPicks.length < 2) { showToast('Select at least 2 answers', true); return; }
-              mascotRemarkForSpeed(studentState.timeLeft, q.duration);
+`              mascotRemarkForSpeed(studentState.timeLeft, q.duration);
               sock.send('student_answer', { studentId, choice: multiAnswerPicks });
               multiAnswerPicks = [];
             });
           } else {
             gameView.querySelectorAll('.student-ans-btn').forEach(btn => {
               btn.addEventListener('click', () => {
-                mascotRemarkForSpeed(studentState.timeLeft, q.duration);
-                sock.send('student_answer', { studentId, choice: btn.dataset.choice });
-              });
-            });
-          }
-        }`,
-`        if (!answered) {
-          if (studentState.status === 'question' && window.__mascot && window.__mascot.react) {
-            window.__mascot.react('question', { key: \`q_\${studentState.sessionId}_\${studentState.questionIndex}\` }, 2600);
-          }
-          if (isMulti) {
-            gameView.querySelectorAll('.student-ans-btn').forEach(btn => {
-              btn.addEventListener('click', () => {
-                const c = btn.dataset.choice;
-                if (multiAnswerPicks.includes(c)) multiAnswerPicks = multiAnswerPicks.filter(x => x !== c);
-                else if (multiAnswerPicks.length < 3) multiAnswerPicks.push(c);
-                else showToast('Maximum 3 answers', true);
-                btn.classList.toggle('selected', multiAnswerPicks.includes(c));
-              });
-            });
-            document.getElementById('submitMultiBtn').addEventListener('click', () => {
-              if (multiAnswerPicks.length < 2) { showToast('Select at least 2 answers', true); return; }
-              mascotRemarkForSpeed(studentState.timeLeft, q.duration, \`live_spd_\${studentState.sessionId}_\${studentState.questionIndex}\`);
+                mascotRemarkForSpeed(studentState.timeLeft, q.duration);`,
+`              mascotRemarkForSpeed(studentState.timeLeft, q.duration, \`live_spd_\${studentState.sessionId}_\${studentState.questionIndex}\`, false);
               sock.send('student_answer', { studentId, choice: multiAnswerPicks });
               multiAnswerPicks = [];
             });
           } else {
             gameView.querySelectorAll('.student-ans-btn').forEach(btn => {
               btn.addEventListener('click', () => {
-                mascotRemarkForSpeed(studentState.timeLeft, q.duration, \`live_spd_\${studentState.sessionId}_\${studentState.questionIndex}\`);
-                sock.send('student_answer', { studentId, choice: btn.dataset.choice });
-              });
-            });
-          }
-        }`
+                mascotRemarkForSpeed(studentState.timeLeft, q.duration, \`live_spd_\${studentState.sessionId}_\${studentState.questionIndex}\`, false);`
 );
 
 replaceIfNotYet(
@@ -1100,13 +1043,13 @@ replaceIfNotYet(
           }`
 );
 
-// 8. Bump ?v=32 across all HTML pages and sw.js (if present)
+// 8. Bump ?v=33 across all HTML pages and sw.js (if present)
 for (const f of fs.readdirSync('public').filter(x => x.endsWith('.html'))) {
   const fp = path.join('public', f);
-  write(fp, read(fp).replace(/\?v=\d+/g, '?v=32'));
+  write(fp, read(fp).replace(/\?v=\d+/g, '?v=33'));
 }
 if (fs.existsSync('public/sw.js')) {
-  const sw = read('public/sw.js').replace(/(['"])([^'"]*?)-v?\d+\1/g, '$1$2-v32$1');
+  const sw = read('public/sw.js').replace(/(['"])([^'"]*?)-v?\d+\1/g, '$1$2-v33$1');
   write('public/sw.js', sw);
 }
-console.log('Updated all asset versions to ?v=32');
+console.log('Updated all asset versions to ?v=33');
