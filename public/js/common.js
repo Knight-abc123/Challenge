@@ -326,24 +326,19 @@ function initCustomSelect(selectEl, options = {}) {
 
   const sync = () => {
     const opts = Array.from(selectEl.options);
-    const sel = opts.find(o => o.value === selectEl.value) || opts[0];
+    let sel = opts.find(o => o.value === selectEl.value && !o.disabled);
+    if (!sel) { sel = opts.find(o => !o.disabled) || opts[0]; if (sel && selectEl.value !== sel.value) selectEl.value = sel.value; }
     trigger.querySelector('.custom-select-label').textContent = sel ? sel.textContent : '';
     trigger.disabled = Boolean(selectEl.disabled);
-    if (isCompact) {
-      trigger.classList.toggle('is-dm', Boolean(selectEl.value));
-    }
-    menu.innerHTML = opts.map(o => `
-      <button type="button" class="custom-select-option ${o.value === selectEl.value ? 'selected' : ''}" data-val="${escapeHtml(o.value)}">
-        <span>${escapeHtml(o.textContent)}</span>
-        ${o.value === selectEl.value ? '<span>&#10003;</span>' : ''}
-      </button>
-    `).join('');
+    if (isCompact) trigger.classList.toggle('is-dm', Boolean(selectEl.value));
+    menu.innerHTML = opts.map(o =>
+      '<button type="button" class="custom-select-option ' + (o.value === selectEl.value && !o.disabled ? 'selected ' : '') + (o.disabled ? 'is-disabled' : '') + '" data-val="' + escapeHtml(o.value) + '"' + (o.disabled ? ' disabled aria-disabled="true"' : '') + '><span>' + escapeHtml(o.textContent) + '</span>' + (o.value === selectEl.value && !o.disabled ? '<span>&#10003;</span>' : '') + '</button>'
+    ).join('');
     menu.querySelectorAll('.custom-select-option').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();
-        selectEl.value = btn.dataset.val;
-        closeMenu();
-        sync();
+        if (btn.disabled || btn.classList.contains('is-disabled')) return;
+        selectEl.value = btn.dataset.val; closeMenu(); sync();
         selectEl.dispatchEvent(new Event('change', { bubbles: true }));
       });
     });
@@ -616,242 +611,58 @@ const NOOR_FACE_SVG = `
 // Live-Session Student NOOR-O Companion (scales with --ui-scale via style.css)
 function initMascotCompanion() {
   if (document.getElementById('mascotWidget') || !document.body) return;
-
   const mascotEl = document.createElement('div');
-  mascotEl.id = 'mascotWidget';
-  mascotEl.className = 'mascot-container';
-  mascotEl.innerHTML = `
-    <div class="mascot-avatar" id="mascotAvatar" role="button" tabindex="0" aria-label="NOOR-O companion">
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <path d="M50 15 C28 15 20 32 20 54 C20 74 32 85 50 85 C68 85 80 74 80 54 C80 32 72 15 50 15 Z" fill="#ffffff" stroke="#09090b" stroke-width="5"/>
-        <circle cx="38" cy="48" r="5" fill="#09090b"/>
-        <circle cx="62" cy="48" r="5" fill="#09090b"/>
-        <circle cx="40" cy="46" r="1.5" fill="#ffffff"/>
-        <circle cx="64" cy="46" r="1.5" fill="#ffffff"/>
-        <path d="M46 58 Q50 63 54 58" stroke="#09090b" stroke-width="4" stroke-linecap="round" fill="none"/>
-        <ellipse cx="32" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
-        <ellipse cx="68" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/>
-      </svg>
-    </div>
-    <div class="mascot-bubble" id="mascotBubble">
-      <span id="mascotText"></span>
-    </div>
-  `;
+  mascotEl.id = 'mascotWidget'; mascotEl.className = 'mascot-container';
+  mascotEl.innerHTML = '<div class="mascot-avatar" id="mascotAvatar" role="button" tabindex="0" aria-label="NOOR-O companion"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 15 C28 15 20 32 20 54 C20 74 32 85 50 85 C68 85 80 74 80 54 C80 32 72 15 50 15 Z" fill="#ffffff" stroke="#09090b" stroke-width="5"/><circle cx="38" cy="48" r="5" fill="#09090b"/><circle cx="62" cy="48" r="5" fill="#09090b"/><circle cx="40" cy="46" r="1.5" fill="#ffffff"/><circle cx="64" cy="46" r="1.5" fill="#ffffff"/><path d="M46 58 Q50 63 54 58" stroke="#09090b" stroke-width="4" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/><ellipse cx="68" cy="55" rx="3" ry="1.5" fill="#d4d4d8"/></svg></div><div class="mascot-bubble" id="mascotBubble"><span id="mascotText"></span></div>';
   document.body.appendChild(mascotEl);
-
-  const avatar = document.getElementById('mascotAvatar');
-  const bubble = document.getElementById('mascotBubble');
-  const textEl = document.getElementById('mascotText');
-
-  let bubbleTimer = null;
-  let hopTimer = null;
-  let sessionActive = false;
-  let lastMsg = '';
-  let lastMsgAt = 0;
-  const seenKeys = new Set();
-  const lastPickedByEvent = {};
-
+  const avatar = document.getElementById('mascotAvatar'), bubble = document.getElementById('mascotBubble'), textEl = document.getElementById('mascotText');
+  let bubbleTimer = null, hopTimer = null, sessionActive = false, lastMsg = '', lastMsgAt = 0;
+  const seenKeys = new Set(), lastPicked = {};
   const POOLS = {
-    lobby: [
-      "Warming up! Stay sharp.",
-      "Lock in—it's almost go time!",
-      "Take a breath, you've got this!",
-      "Eyes on the screen, fingers ready!"
-    ],
-    double_anim: [
-      "DOUBLE POINTS! Make it count!",
-      "2x points incoming—focus up!",
-      "Big points on the line right now!"
-    ],
-    question: [
-      "Read carefully, then strike!",
-      "Speed + accuracy = big points!",
-      "Trust your gut!",
-      "You know this one—let's go!",
-      "Quick eyes, steady tap!"
-    ],
-    answered: [
-      "Locked in! Fingers crossed...",
-      "Answer sent! Let's see how it lands.",
-      "Nice reflexes! Now we wait..."
-    ],
-    correct: [
-      "Boom! Spot on!",
-      "Clean hit! Keep that rolling!",
-      "Nailed it! Big points!",
-      "Too easy for you!",
-      "Sharp! Right on the money!"
-    ],
-    streak: [
-      "On fire! {streak} in a row!",
-      "Unstoppable! {streak}-question streak!",
-      "Pure momentum—{streak} straight!"
-    ],
-    wrong: [
-      "Shake it off—next one's yours!",
-      "Tough round! Bounce back strong.",
-      "Keep your head up, lots of game left!",
-      "Learning moment—get 'em on the next!"
-    ],
-    timeout: [
-      "Time flew! Ready up for the next!",
-      "Too close! Catch the next one early."
-    ],
-    leaderboard: [
-      "Climbing the board! Keep pushing!",
-      "Every point counts—stay locked in!",
-      "Currently #{rank}. Keep the pressure on!"
-    ],
-    podium: [
-      "Top {rank}! Defend that spot!",
-      "Podium energy! #{rank} right now!",
-      "Leading the pack at #{rank}!"
-    ],
-    quiz_start: [
-      "Take your time and check your work!",
-      "Read every prompt carefully—you've got this!",
-      "Steady pace wins the quiz!"
-    ],
-    quiz_progress: [
-      "Making great progress—keep going!",
-      "Halfway rhythm! Stay focused.",
-      "Nice flow! Double-check tough ones."
-    ],
-    quiz_submitted: [
-      "Submitted! Great effort!",
-      "All turned in—time to breathe!"
-    ],
-    finished: [
-      "What a match! GG!",
-      "Finished strong! #{rank} overall!",
-      "Great game—check your review!"
-    ],
-    tap: [
-      "You've got this!",
-      "Stay locked in!",
-      "Believe in the comeback!",
-      "Fast fingers win rounds!"
-    ]
+    lobby: ['Warming up! Stay sharp.', 'Lock in—it\'s almost go time!', 'Take a breath, you\'ve got this!', 'Ready to climb to #1?'],
+    double_anim: ['DOUBLE POINTS! Make it count!', '2x points incoming—focus up!', 'Clutch round! 2x multiplier active!'],
+    correct: ['Boom! Spot on!', 'Clean hit! Keep that rolling!', 'Nailed it! Big points!', 'Too easy for you!', 'Sharp! Right on the money!'],
+    streak: ['On fire! {streak} in a row!', 'Unstoppable! {streak}-question streak!', 'Pure momentum—{streak} straight!', '{streak}x streak! Nobody\'s catching you!'],
+    wrong: ['Shake it off—next one\'s yours!', 'Tough round! Bounce back strong.', 'Keep your head up, lots of game left!', 'Reset and lock in for the comeback!'],
+    timeout: ['Time flew! Ready up for the next!', 'Too close! Catch the next one early.', 'Clock won that round—strike faster next!'],
+    lb_rise: ['+{delta} pts! Moving up to #{rank}!', 'Point boost! +{delta} pts—now #{rank}!', 'Climbing the board! +{delta} pts at #{rank}!', 'Momentum! +{delta} pts, holding #{rank}!'],
+    lb_podium: ['Top 3 energy! Holding #{rank} (+{delta} pts)!', 'Podium spot #{rank}! +{delta} pts—defend it!', 'Leading the pack at #{rank} (+{delta} pts)!'],
+    lb_dip: ['Dipped to #{rank}—next round is yours!', 'Slipped in the standings (#{rank})—lock in for a comeback!', 'No rise that round at #{rank}—bounce back on the next!', 'Tough dip to #{rank}! One big answer flips this!'],
+    end_great: ['Phenomenal work! What a performance!', 'Crushed it! Elite accuracy!', 'Masterclass! GG!', 'Unbelievable run—be proud of that score!'],
+    end_good: ['Solid effort! Close to perfection!', 'Nice job! One step closer to 100%!', 'Good game—keep building on it!'],
+    end_try: ['Good try! Review your misses and bounce back stronger!', 'Every round teaches something—next match is yours!', 'Keep practicing—your comeback starts next game!'],
+    tap: ['You\'ve got this!', 'Stay locked in!', 'Believe in the comeback!', 'Fast fingers win rounds!', 'Focus beats luck!']
   };
-
-  function pickLine(event, data = {}) {
-    const list = POOLS[event] || POOLS.tap;
+  function pickLine(ev, data) {
+    const list = POOLS[ev] || POOLS.tap;
     let idx = Math.floor(Math.random() * list.length);
-    if (list.length > 1 && idx === lastPickedByEvent[event]) {
-      idx = (idx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
-    }
-    lastPickedByEvent[event] = idx;
-    return list[idx]
-      .replace(/\{streak\}/g, String(data.streak || 2))
-      .replace(/\{rank\}/g, String(data.rank || 1))
-      .replace(/\{points\}/g, String(data.points || 0));
+    if (list.length > 1 && idx === lastPicked[ev]) idx = (idx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+    lastPicked[ev] = idx;
+    return list[idx].replace(/\{streak\}/g, String((data && data.streak) || 2)).replace(/\{rank\}/g, String((data && data.rank) || 1)).replace(/\{delta\}/g, String((data && data.delta) || 0));
   }
-
-  function triggerHop() {
-    if (isAnimationsDisabled()) return;
-    avatar.classList.remove('is-talking');
-    void avatar.offsetWidth;
-    avatar.classList.add('is-talking');
-    clearTimeout(hopTimer);
-    hopTimer = setTimeout(() => avatar.classList.remove('is-talking'), 450);
-  }
-
-  function hideBubble() {
-    clearTimeout(bubbleTimer);
-    bubble.classList.remove('show');
-  }
-
-  function setVisible(show) {
-    sessionActive = Boolean(show);
-    const isHiddenPref = localStorage.getItem('hideMascot') === '1';
-    if (!sessionActive || isHiddenPref) {
-      mascotEl.classList.remove('visible');
-      mascotEl.classList.add('hidden');
-      hideBubble();
-    } else {
-      mascotEl.classList.add('visible');
-      mascotEl.classList.remove('hidden');
-    }
-  }
-
+  function hideBubble() { clearTimeout(bubbleTimer); bubble.classList.remove('show'); }
+  function setVisible(show) { sessionActive = Boolean(show); const h = localStorage.getItem('hideMascot') === '1'; mascotEl.classList.toggle('visible', sessionActive && !h); mascotEl.classList.toggle('hidden', !sessionActive || h); if (!sessionActive || h) hideBubble(); }
   function say(msg, duration = 3800, opts = {}) {
-    if (localStorage.getItem('hideMascot') === '1') return false;
-    if (!sessionActive && !opts.forceShow) return false;
-    const clean = String(msg || '').trim();
-    if (!clean) return false;
-
-    if (opts.key) {
-      if (seenKeys.has(opts.key)) return false;
-      seenKeys.add(opts.key);
-      if (seenKeys.size > 120) {
-        const first = seenKeys.values().next().value;
-        seenKeys.delete(first);
-      }
-    }
-
-    const now = Date.now();
-    const cooldown = opts.cooldown !== undefined ? opts.cooldown : 8000;
-    if (!opts.force && clean === lastMsg && (now - lastMsgAt) < cooldown) {
-      return false;
-    }
-
-    lastMsg = clean;
-    lastMsgAt = now;
-    mascotEl.classList.add('visible');
-    mascotEl.classList.remove('hidden');
-    textEl.textContent = clean;
-    bubble.classList.add('show');
-    triggerHop();
-
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), duration);
+    if (localStorage.getItem('hideMascot') === '1' || (!sessionActive && !opts.forceShow)) return false;
+    const clean = String(msg || '').trim(); if (!clean) return false;
+    if (opts.key) { if (seenKeys.has(opts.key)) return false; seenKeys.add(opts.key); }
+    const now = Date.now(), cd = opts.cooldown !== undefined ? opts.cooldown : 8000;
+    if (!opts.force && clean === lastMsg && (now - lastMsgAt) < cd) return false;
+    lastMsg = clean; lastMsgAt = now;
+    mascotEl.classList.add('visible'); mascotEl.classList.remove('hidden');
+    textEl.textContent = clean; bubble.classList.add('show');
+    if (!isAnimationsDisabled()) { avatar.classList.remove('is-talking'); void avatar.offsetWidth; avatar.classList.add('is-talking'); clearTimeout(hopTimer); hopTimer = setTimeout(() => avatar.classList.remove('is-talking'), 450); }
+    clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => bubble.classList.remove('show'), duration);
     return true;
   }
-
-  function react(event, data = {}, duration = 3800) {
-    if (data && data.key && seenKeys.has(data.key)) return false;
-    const line = pickLine(event, data);
-    return say(line, duration, {
-      key: data ? data.key : undefined,
-      force: Boolean(data && data.force),
-      cooldown: (data && data.cooldown !== undefined) ? data.cooldown : 4000
-    });
-  }
-
-  function resetSession() {
-    seenKeys.clear();
-    lastMsg = '';
-    lastMsgAt = 0;
-    hideBubble();
-  }
-
-  bubble.addEventListener('click', e => {
-    e.stopPropagation();
-    hideBubble();
-  });
-
-  avatar.addEventListener('click', e => {
-    e.stopPropagation();
-    if (!sessionActive) return;
-    if (bubble.classList.contains('show')) {
-      hideBubble();
-    } else {
-      react('tap', { force: true, cooldown: 0 }, 3000);
-    }
-  });
-
-  avatar.addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      avatar.click();
-    }
-  });
-
+  function react(ev, data = {}, duration = 3800) { if (data && data.key && seenKeys.has(data.key)) return false; return say(pickLine(ev, data), duration, { key: data && data.key, force: Boolean(data && data.force), cooldown: data && data.cooldown !== undefined ? data.cooldown : 3500 }); }
+  function resetSession() { seenKeys.clear(); lastMsg = ''; lastMsgAt = 0; hideBubble(); }
+  bubble.addEventListener('click', e => { e.stopPropagation(); hideBubble(); });
+  avatar.addEventListener('click', e => { e.stopPropagation(); if (!sessionActive) return; if (bubble.classList.contains('show')) hideBubble(); else react('tap', { force: true, cooldown: 0 }, 3000); });
+  avatar.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); avatar.click(); } });
   window.__mascot = { setVisible, say, react, hideBubble, resetSession };
 }
-
-if (document.body) initMascotCompanion();
-else document.addEventListener('DOMContentLoaded', () => initMascotCompanion());
+if (document.body) initMascotCompanion(); else document.addEventListener('DOMContentLoaded', () => initMascotCompanion());
 
 function initNoorAiAssistant(options = {}) {
   if (document.getElementById('noorAiFab')) return window.__noorAi;
@@ -1190,57 +1001,17 @@ function initNoorAiAssistant(options = {}) {
     if (isFullscreen) renderSidebar();
   }
 
-  function clearInlineFlip() {
-    clearTimeout(flipTimer);
-    panel.style.transition = '';
-    panel.style.transform = '';
-    panel.style.transformOrigin = '';
-  }
-
+  function clearInlineFlip() { clearTimeout(flipTimer); panel.style.transition = ''; panel.style.opacity = ''; panel.style.transform = ''; panel.style.transformOrigin = ''; }
   function toggleFullscreenAnimated() {
     clearInlineFlip();
     const nextFs = !isFullscreen;
-    if (isAnimationsDisabled()) {
-      isFullscreen = nextFs;
-      if (isFullscreen && window.innerWidth > 720) {
-        sidebarCollapsed = false;
-        panel.classList.remove('sidebar-collapsed');
-      }
-      syncFullscreenUI();
-      msgsEl.scrollTop = msgsEl.scrollHeight;
-      return;
-    }
-
-    const first = panel.getBoundingClientRect();
-    isFullscreen = nextFs;
-    if (isFullscreen && window.innerWidth > 720) {
-      sidebarCollapsed = false;
-      panel.classList.remove('sidebar-collapsed');
-    }
-    syncFullscreenUI();
-    const last = panel.getBoundingClientRect();
-
-    if (last.width > 0 && last.height > 0 && first.width > 0 && first.height > 0) {
-      const dx = first.left - last.left;
-      const dy = first.top - last.top;
-      const sx = first.width / last.width;
-      const sy = first.height / last.height;
-
-      panel.style.transition = 'none';
-      panel.style.transformOrigin = 'top left';
-      panel.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
-      void panel.offsetWidth;
-
-      requestAnimationFrame(() => {
-        panel.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
-        panel.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
-      });
-
-      flipTimer = setTimeout(() => {
-        clearInlineFlip();
-        msgsEl.scrollTop = msgsEl.scrollHeight;
-      }, 295);
-    }
+    const apply = () => { isFullscreen = nextFs; if (isFullscreen && window.innerWidth > 720) { sidebarCollapsed = false; panel.classList.remove('sidebar-collapsed'); } syncFullscreenUI(); msgsEl.scrollTop = msgsEl.scrollHeight; };
+    if (isAnimationsDisabled()) { apply(); return; }
+    panel.style.transition = 'opacity 0.11s ease, transform 0.11s ease'; panel.style.opacity = '0'; panel.style.transform = 'scale(0.96)';
+    flipTimer = setTimeout(() => {
+      apply(); panel.style.transition = 'none'; panel.style.opacity = '0'; panel.style.transform = 'translate3d(0,8px,0) scale(0.97)'; void panel.offsetWidth;
+      requestAnimationFrame(() => { panel.style.transition = 'opacity 0.2s cubic-bezier(0.22,1,0.36,1), transform 0.2s cubic-bezier(0.22,1,0.36,1)'; panel.style.opacity = '1'; panel.style.transform = 'translate3d(0,0,0) scale(1)'; flipTimer = setTimeout(clearInlineFlip, 220); });
+    }, 110);
   }
 
   function closePanelSmooth(resetConversation) {
@@ -1265,58 +1036,37 @@ function initNoorAiAssistant(options = {}) {
     }
   }
 
+  function isTempAiUser() { const h = Boolean(localStorage.getItem('authToken')); return !h || (role === 'student' && localStorage.getItem('studentAuthMode') !== 'account'); }
+  function isTempUserLimitReached() { return isTempAiUser() && parseInt(localStorage.getItem('noor_temp_ai_prompts') || '0', 10) >= 5; }
+  function checkAndSyncTempLimitUI() {
+    const locked = isTempUserLimitReached(), bar = inputEl.closest('.chat-input-bar');
+    inputEl.disabled = locked; sendBtn.disabled = locked || isSending;
+    inputEl.placeholder = locked ? 'Sign in to gain access to NOOR-O AI' : (role === 'teacher' ? 'Ask for tech help or generate a quiz...' : 'Ask a study question or tech help...');
+    if (bar) bar.classList.toggle('is-disabled', locked);
+  }
   async function sendMessage() {
-    const txt = inputEl.value.trim();
-    if (!txt || isSending) return;
-    const conv = ensureActiveConversation(txt);
-    const targetConvId = conv.id;
+    if (isTempUserLimitReached()) { checkAndSyncTempLimitUI(); showToast('Sign in to gain access to NOOR-O AI', true); return; }
+    const txt = inputEl.value.trim(); if (!txt || isSending) return;
+    const conv = ensureActiveConversation(txt), targetConvId = conv.id;
     const historySnapshot = conv.messages.slice(-10).map(m => ({ role: m.role, text: m.text }));
-    conv.messages.push({ role: 'user', text: txt });
-    conv.updatedAt = Date.now();
+    conv.messages.push({ role: 'user', text: txt }); conv.updatedAt = Date.now();
     if (conv.messages.length === 1) conv.title = txt.slice(0, 48);
-    saveConversations();
-
-    inputEl.value = '';
-    inputEl.style.height = 'auto';
-    isSending = true;
-    sendBtn.disabled = true;
-    renderSidebar();
-    renderMessages();
-
-    const controller = new AbortController();
-    const clientTimer = setTimeout(() => controller.abort(), 25000);
-
+    saveConversations(); inputEl.value = ''; inputEl.style.height = 'auto'; isSending = true; sendBtn.disabled = true; renderSidebar(); renderMessages();
+    const controller = new AbortController(), clientTimer = setTimeout(() => controller.abort(), 25000);
     try {
-      const res = await fetch('/api/noor/chat', {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ message: txt, history: historySnapshot }),
-        signal: controller.signal
-      });
+      const res = await fetch('/api/noor/chat', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ message: txt, history: historySnapshot }), signal: controller.signal });
       const d = await res.json();
+      if (res.status === 403 && d && d.limitReached) { localStorage.setItem('noor_temp_ai_prompts', '5'); checkAndSyncTempLimitUI(); showToast('Sign in to gain access to NOOR-O AI', true); }
+      else if (res.ok && isTempAiUser()) { const c = parseInt(localStorage.getItem('noor_temp_ai_prompts') || '0', 10) + 1; localStorage.setItem('noor_temp_ai_prompts', String(c)); if (c >= 5) { checkAndSyncTempLimitUI(); showToast('Sign in to gain access to NOOR-O AI', true); } }
       const targetConv = conversations.find(c => c.id === targetConvId) || conv;
-      targetConv.messages.push({
-        role: 'model',
-        text: (d && d.reply) || (d && d.error) || 'Sorry, I could not respond right now. Please email challenge.support.xyz@gmail.com for assistance.',
-        generatedChallenge: (d && d.generatedChallenge) || null,
-        uploaded: false
-      });
+      targetConv.messages.push({ role: 'model', text: (d && d.reply) || (d && d.error) || 'Sorry, I could not respond right now. Please email challenge.support.xyz@gmail.com for assistance.', generatedChallenge: (d && d.generatedChallenge) || null, uploaded: false });
       targetConv.updatedAt = Date.now();
     } catch {
       const targetConv = conversations.find(c => c.id === targetConvId) || conv;
-      targetConv.messages.push({
-        role: 'model',
-        text: 'Connection error or timeout reaching NOOR-O. If this continues, please email challenge.support.xyz@gmail.com.',
-        generatedChallenge: null
-      });
+      targetConv.messages.push({ role: 'model', text: 'Connection error or timeout reaching NOOR-O. If this continues, please email challenge.support.xyz@gmail.com.', generatedChallenge: null });
       targetConv.updatedAt = Date.now();
     } finally {
-      clearTimeout(clientTimer);
-      saveConversations();
-      isSending = false;
-      sendBtn.disabled = false;
-      renderSidebar();
-      renderMessages();
+      clearTimeout(clientTimer); saveConversations(); isSending = false; checkAndSyncTempLimitUI(); renderSidebar(); renderMessages();
     }
   }
 
@@ -1338,6 +1088,8 @@ function initNoorAiAssistant(options = {}) {
     clearInlineFlip();
     const opening = !panel.classList.contains('open');
     if (opening) {
+      checkAndSyncTempLimitUI();
+      if (isTempUserLimitReached()) showToast('Sign in to gain access to NOOR-O AI', true);
       renderMessages();
       if (isFullscreen) renderSidebar();
       panel.classList.add('open');

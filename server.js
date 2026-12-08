@@ -632,6 +632,7 @@ let cachedFastNoorModel = null;
 let cachedFastNoorModelAt = 0;
 
 const app = express();
+app.get('/favicon.ico', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'icon-192.png')));
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -1083,6 +1084,8 @@ function buildModelPayload(modelName, sysPrompt, contents, useThinkingConfig = t
 }
 
 // NOOR-O AI Assistant with fast 6.5s failover, IPv4-first DNS, and 15-min fast-model caching
+const tempNoorIpCounts = new Map();
+setInterval(() => tempNoorIpCounts.clear(), 86400000);
 app.post('/api/noor/chat', async (req, res) => {
   const user = getAuthUser(req);
   const role = (user && user.role === 'teacher') ? 'teacher' : 'student';
@@ -1098,6 +1101,13 @@ app.post('/api/noor/chat', async (req, res) => {
   const { message, history } = req.body || {};
   const cleanMsg = String(message || '').trim().slice(0, 1800);
   if (!cleanMsg) return res.status(400).json({ error: 'Message is required.' });
+  const isVerifiedAccount = Boolean(user && (user.role === 'teacher' || (user.role === 'student' && user.verified)));
+  const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'guest').split(',')[0].trim();
+  if (!isVerifiedAccount) {
+    const used = tempNoorIpCounts.get(clientIp) || 0;
+    if (used >= 5) return res.status(403).json({ error: 'Sign in to gain access to NOOR-O AI', limitReached: true, reply: 'Sign in to gain access to NOOR-O AI' });
+    tempNoorIpCounts.set(clientIp, used + 1);
+  }
 
   const teacherSystemPrompt = `You are NOOR-O, the built-in AI assistant for teachers on Challenges (challenge.503305404.xyz).
 HOW CHALLENGES WORKS (use this to answer tech questions accurately):
@@ -2854,7 +2864,12 @@ wss.on('connection', (ws, req) => {
       const senderName = isTeacher ? s.teacherName : String(payload && payload.senderName || 'Student').trim();
       const studentId = ws.meta.studentId || null;
       const targetStudentId = (isTeacher && payload && payload.targetStudentId) ? String(payload.targetStudentId) : null;
-      const targetName = (isTeacher && targetStudentId && s.participants.has(targetStudentId)) ? s.participants.get(targetStudentId).name : null;
+      const targetP = (isTeacher && targetStudentId) ? s.participants.get(targetStudentId) : null;
+      if (isTeacher && targetStudentId) {
+        if (!targetP) return sendWS(ws, 'error_msg', { message: 'Selected student is not in this session.' });
+        if (!targetP.verified) return sendWS(ws, 'error_msg', { message: 'Cannot send direct messages to temporary students.' });
+      }
+      const targetName = targetP ? targetP.name : null;
       const msgId = genId('cmsg');
 
       const chatPayload = { msgId, senderName, text, isTeacher, studentId, targetStudentId, targetName, timestamp: Date.now() };

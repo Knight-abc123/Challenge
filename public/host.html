@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Live Challenge</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
-  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="icon" type="image/png" href="/icon-192.png?v=34" />
   <link rel="apple-touch-icon" href="/icon-512.png" />
-  <link rel="stylesheet" href="/css/style.css?v=30" />
+  <link rel="stylesheet" href="/css/style.css?v=34" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -81,7 +81,7 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=30"></script>
+  <script src="/js/common.js?v=34"></script>
   <script>
     initDisplayControls();
     requireTeacherAuth();
@@ -183,14 +183,16 @@
     function sendHostChat() {
       const txt = htChatInput.value.trim().slice(0, 350);
       if (!txt || !currentState || (currentState.challengeType !== 'quiz' && (currentState.status === 'question' || currentState.status === 'double_anim'))) return;
-      sock.send('chat_message', {
-        senderName: teacherName,
-        text: txt,
-        targetStudentId: chatRecipientSelect.value || null
-      });
-      htChatInput.value = '';
-      htChatInput.style.height = 'auto';
-      htChatCounter.style.display = 'none';
+      const targetId = chatRecipientSelect.value || null;
+      if (targetId) {
+        const targetP = (currentState.participants || []).find(p => p.id === targetId);
+        if (!targetP || !targetP.verified) {
+          showToast('Cannot send direct messages to temporary students.', true);
+          chatRecipientSelect.value = ''; syncChatRecipients(); return;
+        }
+      }
+      sock.send('chat_message', { senderName: teacherName, text: txt, targetStudentId: targetId });
+      htChatInput.value = ''; htChatInput.style.height = 'auto'; htChatCounter.style.display = 'none';
     }
 
     htSendChatBtn.addEventListener('click', sendHostChat);
@@ -220,14 +222,11 @@
       if (!currentState) return;
       const prevVal = chatRecipientSelect.value;
       const active = (currentState.participants || []).filter(p => !p.disconnected);
-      chatRecipientSelect.innerHTML = '<option value="">Everyone</option>' +
-        active.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
-      if (prevVal && active.some(p => p.id === prevVal)) {
-        chatRecipientSelect.value = prevVal;
-      } else {
-        chatRecipientSelect.value = '';
-        htChatInput.placeholder = 'Message everyone...';
-      }
+      chatRecipientSelect.innerHTML = '<option value="">Everyone</option>' + active.map(p =>
+        '<option value="' + escapeHtml(p.id) + '" ' + (p.verified ? '' : 'disabled') + '>' + escapeHtml(p.name) + (p.verified ? '' : ' (temp)') + '</option>'
+      ).join('');
+      if (prevVal && active.some(p => p.id === prevVal && p.verified)) { chatRecipientSelect.value = prevVal; }
+      else { chatRecipientSelect.value = ''; htChatInput.placeholder = 'Message everyone...'; }
       initCustomSelect(chatRecipientSelect, { compact: true });
     }
 

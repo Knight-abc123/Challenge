@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Challenges &mdash; Student</title>
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
-  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="icon" type="image/png" href="/icon-192.png?v=34" />
   <link rel="apple-touch-icon" href="/icon-512.png" />
-  <link rel="stylesheet" href="/css/style.css?v=30" />
+  <link rel="stylesheet" href="/css/style.css?v=34" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -172,7 +172,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=30"></script>
+  <script src="/js/common.js?v=34"></script>
   <script>
     initDisplayControls();
     initNoorAiAssistant({ role: 'student', initialVisible: true });
@@ -254,69 +254,17 @@
       return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
     }
 
-    function pickRandom(arr) {
-      return arr[Math.floor(Math.random() * arr.length)];
+    let mascotStreak = 0, mascotPrevRank = null, mascotPrevPoints = null, mascotActiveSessionId = '';
+    function resetMascotTracking() { mascotStreak = 0; mascotPrevRank = null; mascotPrevPoints = null; mascotActiveSessionId = ''; if (window.__mascot && window.__mascot.resetSession) window.__mascot.resetSession(); }
+    function mascotRemarkForResult(isCorrect, hadChoice, key) {
+      if (!window.__mascot || !window.__mascot.react) return;
+      if (isCorrect) { mascotStreak += 1; window.__mascot.react(mascotStreak >= 2 ? 'streak' : 'correct', { streak: mascotStreak, key, force: true }, 3600); }
+      else { mascotStreak = 0; window.__mascot.react(hadChoice ? 'wrong' : 'timeout', { key, force: true }, 3500); }
     }
-
-    function mascotRemarkForSpeed(timeLeft, duration) {
-      if (!window.__mascot) return;
-      const dur = Math.max(1, Number(duration) || 20);
-      const elapsed = Math.max(0, dur - (Number(timeLeft) || 0));
-      const ratio = elapsed / dur;
-      if (timeLeft <= 3 || ratio >= 0.8) {
-        window.__mascot.say(pickRandom([
-          "Phew! Right before the buzzer!",
-          "Clutch last-second lock-in!",
-          "Just in the nick of time!"
-        ]));
-      } else if (ratio <= 0.25 || elapsed <= 3.5) {
-        window.__mascot.say(pickRandom([
-          "Whoa, lightning fast!",
-          "Speedy reflexes! Instant answer!",
-          "Locked in at full speed!"
-        ]));
-      } else {
-        window.__mascot.say(pickRandom([
-          "Taking time to think it through—smart!",
-          "Steady and thoughtful pacing!",
-          "Solid focus! Let's see how you did!"
-        ]));
-      }
-    }
-
-    function mascotRemarkForResult(isCorrect, hadChoice) {
-      if (!window.__mascot) return;
-      if (isCorrect) {
-        window.__mascot.say(pickRandom([
-          "Spot on! Keep up the streak!",
-          "Nailed it! Brilliant!",
-          "Bullseye! You're on fire!"
-        ]));
-      } else if (!hadChoice) {
-        window.__mascot.say(pickRandom([
-          "Time slipped away! Watch the clock!",
-          "Too slow on that one—stay sharp!"
-        ]));
-      } else {
-        window.__mascot.say(pickRandom([
-          "Not quite—study that one harder!",
-          "Oops! You'll get the next one!",
-          "Keep pushing! Learn from this miss!"
-        ]));
-      }
-    }
-
-    function mascotRemarkForEnd(correctCount, totalQuestions) {
-      if (!window.__mascot) return;
-      const total = Math.max(1, Number(totalQuestions) || 1);
-      const acc = (Number(correctCount) || 0) / total;
-      if (acc >= 0.8) {
-        window.__mascot.say("Phenomenal work! Keep up the great momentum!", 5500);
-      } else if (acc >= 0.5) {
-        window.__mascot.say("Good effort! Keep practicing to get 100%!", 5500);
-      } else {
-        window.__mascot.say("Study harder! Review your mistakes and bounce back!", 5500);
-      }
+    function mascotRemarkForEnd(correctCount, totalQuestions, key) {
+      if (!window.__mascot || !window.__mascot.react) return;
+      const acc = (Number(correctCount) || 0) / Math.max(1, Number(totalQuestions) || 1);
+      window.__mascot.react(acc >= 0.8 ? 'end_great' : (acc >= 0.5 ? 'end_good' : 'end_try'), { key, force: true }, 5500);
     }
 
     function syncChatBadge() {
@@ -625,7 +573,7 @@
               soloSession.answers[q.id] = [pick];
               const elapsedSec = (performance.now() - soloQuestionStartMs) / 1000;
               const dur = Number(q.duration) || 20;
-              mascotRemarkForSpeed(Math.max(0, dur - elapsedSec), dur);
+              
             }
             renderSoloView();
           });
@@ -647,7 +595,7 @@
           if (!isQuiz && q.isMultiple) {
             const elapsedSec = (performance.now() - soloQuestionStartMs) / 1000;
             const dur = Number(q.duration) || 20;
-            mascotRemarkForSpeed(Math.max(0, dur - elapsedSec), dur);
+            
           }
           soloSession.currentIndex++;
           soloQuestionStartMs = performance.now();
@@ -671,9 +619,7 @@
             totalQuestions: d.totalQuestions
           };
           renderStudentGame();
-          if (finishedState.challengeType !== 'quiz') {
-            mascotRemarkForEnd(d.correctCount, d.totalQuestions);
-          }
+          
         }
       });
     }
@@ -703,21 +649,14 @@
       const isVerified = Boolean(studentState.canChat);
       const isQuiz = studentState.challengeType === 'quiz';
       const isQuestionPhase = studentState.status === 'question' || studentState.status === 'double_anim';
-      const canChat = isVerified && (isQuiz || !isQuestionPhase);
-
-      if (!canChat) studentChatPanel.classList.remove('open');
-      if (cBtn) {
-        cBtn.disabled = !canChat;
-        cBtn.title = !isVerified
-          ? 'Chat disabled for non-verified accounts'
-          : (isQuestionPhase ? 'Chat minimized during active question' : 'Open Chat');
-      }
-
-      stChatInput.disabled = !canChat;
-      stSendChatBtn.disabled = !canChat;
-      stChatInput.placeholder = !isVerified
-        ? 'Chat disabled for non-verified accounts'
-        : (canChat ? 'Message teacher...' : 'Chat disabled during active question...');
+      const canOpenChat = isQuiz || !isQuestionPhase;
+      const canSendChat = isVerified && canOpenChat;
+      if (!canOpenChat) studentChatPanel.classList.remove('open');
+      if (cBtn) { cBtn.disabled = !canOpenChat; cBtn.title = !canOpenChat ? 'Chat minimized during active question' : (isVerified ? 'Open Chat' : 'Open Chat (Read-only)'); }
+      stChatInput.disabled = !canSendChat; stSendChatBtn.disabled = !canSendChat;
+      const stChatBar = stChatInput.closest('.chat-input-bar');
+      if (stChatBar) stChatBar.classList.toggle('is-disabled', !canSendChat);
+      stChatInput.placeholder = !isVerified ? 'Sign in to send messages...' : (canSendChat ? 'Message teacher...' : 'Chat disabled during active question...');
     }
 
     function getWaitMessage(defaultText) {
@@ -780,7 +719,7 @@
           lastMascotFinishKey = finKey;
           const meEntry = (finishedState.top5 || []).find(p => p.id === studentId);
           const corrCnt = finishedState.correctCount !== undefined ? finishedState.correctCount : (meEntry ? meEntry.correctCount : 0);
-          mascotRemarkForEnd(corrCnt, finishedState.totalQuestions);
+          mascotRemarkForEnd(corrCnt, finishedState.totalQuestions, finKey);
         }
 
         gameView.innerHTML = `
@@ -825,6 +764,7 @@
 
       if (!studentState || !studentState.active || !studentState.joined) {
         if (window.__mascot) window.__mascot.setVisible(false);
+        resetMascotTracking();
         if (window.__noorAi) window.__noorAi.setVisible(true);
         doubleOverlay.classList.remove('active');
         studentExitBtn.style.display = 'none';
@@ -844,9 +784,12 @@
       studentExitBtn.style.display = 'inline-flex';
       homeView.style.display = 'none';
       gameView.style.display = 'block';
+      if (studentState.sessionId && mascotActiveSessionId !== studentState.sessionId) { resetMascotTracking(); mascotActiveSessionId = studentState.sessionId; }
       doubleOverlay.classList.toggle('active', studentState.status === 'double_anim');
+      if (!isQuiz && studentState.status === 'double_anim' && window.__mascot && window.__mascot.react) window.__mascot.react('double_anim', { key: 'dbl_' + studentState.sessionId + '_' + studentState.questionIndex, force: true }, 2600);
 
       if (studentState.status === 'lobby') {
+        if (!isQuiz && window.__mascot && window.__mascot.react) window.__mascot.react('lobby', { key: 'lobby_' + studentState.sessionId }, 3600);
         gameView.innerHTML = `
           <div style="text-align:center;padding:1.5rem 0.5rem;">
             <span class="badge badge-live">Connected</span>
@@ -976,14 +919,14 @@
             });
             document.getElementById('submitMultiBtn').addEventListener('click', () => {
               if (multiAnswerPicks.length < 2) { showToast('Select at least 2 answers', true); return; }
-              mascotRemarkForSpeed(studentState.timeLeft, q.duration);
+              
               sock.send('student_answer', { studentId, choice: multiAnswerPicks });
               multiAnswerPicks = [];
             });
           } else {
             gameView.querySelectorAll('.student-ans-btn').forEach(btn => {
               btn.addEventListener('click', () => {
-                mascotRemarkForSpeed(studentState.timeLeft, q.duration);
+                
                 sock.send('student_answer', { studentId, choice: btn.dataset.choice });
               });
             });
@@ -998,7 +941,7 @@
         const bdKey = `${studentState.sessionId}_q${studentState.questionIndex}`;
         if (!isQuiz && lastMascotBreakdownKey !== bdKey) {
           lastMascotBreakdownKey = bdKey;
-          mascotRemarkForResult(Boolean(res && res.isCorrect), Boolean(res && res.choice));
+          mascotRemarkForResult(Boolean(res && res.isCorrect), Boolean(res && res.choice), bdKey);
         }
 
         gameView.innerHTML = `
@@ -1016,7 +959,16 @@
       if (studentState.status === 'leaderboard') {
         const lb = studentState.leaderboard;
         const me = studentState.me;
-        const lbKey = `${studentState.questionIndex}_${lb.top5.map(x => `${x.id}:${x.points}:${x.disconnected ? 1 : 0}`).join(',')}`;
+        const lbKey = studentState.questionIndex + '_' + lb.top5.map(x => x.id + ':' + x.points + ':' + (x.disconnected ? 1 : 0)).join(',');
+        if (!isQuiz && me && window.__mascot && window.__mascot.react) {
+          const lbMascotKey = 'lb_' + studentState.sessionId + '_' + studentState.questionIndex;
+          const curPts = Number(me.points) || 0, prevPts = mascotPrevPoints !== null ? mascotPrevPoints : 0, delta = curPts - prevPts;
+          const rankImproved = mascotPrevRank !== null && me.rank < mascotPrevRank, rankDipped = mascotPrevRank !== null && me.rank > mascotPrevRank;
+          if (rankDipped || delta <= 0) window.__mascot.react('lb_dip', { rank: me.rank, delta: Math.max(0, delta), key: lbMascotKey, force: true }, 4000);
+          else if (me.rank <= 3 && !rankImproved) window.__mascot.react('lb_podium', { rank: me.rank, delta: delta, key: lbMascotKey, force: true }, 4000);
+          else window.__mascot.react('lb_rise', { rank: me.rank, delta: delta, key: lbMascotKey, force: true }, 4000);
+          mascotPrevPoints = curPts; mascotPrevRank = me.rank;
+        }
 
         gameView.innerHTML = `
           <div class="question-stage-header">
@@ -1216,14 +1168,13 @@
           refreshStudentState();
           renderStudentGame();
         } else if (type === 'chat_message') {
+          if (payload.targetStudentId && (payload.targetStudentId !== studentId || !(studentState && studentState.canChat))) return;
           studentChatMessages.push({ ...payload, delivered: false });
           renderStudentChatMessages();
           if (payload.isTeacher) {
             if (payload.msgId) sock.send('chat_ack', { msgId: payload.msgId });
-            if (studentState && studentState.canChat && !studentChatPanel.classList.contains('open')) {
-              unreadChatCount += 1;
-              syncChatBadge();
-              showToast(`${payload.senderName}: ${payload.text.slice(0, 42)}`);
+            if (studentState && studentState.active && studentState.joined && !studentChatPanel.classList.contains('open')) {
+              unreadChatCount += 1; syncChatBadge(); showToast(payload.senderName + ': ' + payload.text.slice(0, 42));
             }
           }
         } else if (type === 'chat_ack') {

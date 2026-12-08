@@ -1248,3 +1248,11 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
 .toggle-switch input:checked + .toggle-slider { background-color: var(--accent); }
 .toggle-switch input:checked + .toggle-slider::before { transform: translateX(1.25rem); }
 .toggle-switch.disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
+.live-choice-btn.selected .choice-letter { background: var(--accent-text) !important; color: var(--accent) !important; }
+.custom-select-option.is-disabled, .custom-select-option:disabled { opacity: 0.45 !important; color: var(--text-muted) !important; cursor: not-allowed !important; background: transparent !important; transform: none !important; }
+.chat-input-bar.is-disabled, .chat-input-bar:has(textarea:disabled) { opacity: 0.55 !important; background: var(--bg) !important; border-color: var(--border) !important; cursor: not-allowed !important; }
+.chat-input-bar.is-disabled textarea, .chat-input-bar textarea:disabled { cursor: not-allowed !important; color: var(--text-muted) !important; }
+.noor-ai-panel { contain: layout style; }
+.noor-ai-sidebar { overflow: hidden; transition: width 0.22s var(--ease), padding 0.22s var(--ease), opacity 0.18s ease, transform 0.22s var(--ease), border-width 0.22s ease; }
+.noor-ai-panel.is-fullscreen.sidebar-collapsed .noor-ai-sidebar { display: flex !important; width: 0; padding-left: 0; padding-right: 0; border-width: 0; opacity: 0; pointer-events: none; }
+@media (max-width: 720px) { .noor-ai-panel.is-fullscreen .noor-ai-sidebar { transform: translate3d(0,0,0); } .noor-ai-panel.is-fullscreen.sidebar-collapsed .noor-ai-sidebar { width: min(16.5rem, 82vw); padding: 0.55rem; border-width: 1px; opacity: 0; transform: translate3d(-108%,0,0); pointer-events: none; } }
