@@ -7,7 +7,7 @@
   <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="apple-touch-icon" href="/icon-512.png" />
-  <link rel="stylesheet" href="/css/style.css?v=27" />
+  <link rel="stylesheet" href="/css/style.css?v=28" />
 </head>
 <body>
   <header class="top-bar-wrap">
@@ -43,6 +43,17 @@
     </section>
   </main>
 
+  <div id="wrongQuestionsModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:min(38rem,94vw);">
+      <h2 id="wqModalTitle" class="modal-title">Missed Questions</h2>
+      <p id="wqModalSub" class="modal-sub"></p>
+      <div id="wqModalList" style="display:flex;flex-direction:column;gap:0.65rem;max-height:55dvh;overflow-y:auto;"></div>
+      <div class="modal-actions">
+        <button id="wqModalCloseBtn" type="button" class="btn btn-primary">Close</button>
+      </div>
+    </div>
+  </div>
+
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-left-links">
@@ -59,8 +70,8 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=27"></script>
-  <script src="/js/exporter.js?v=27"></script>
+  <script src="/js/common.js?v=28"></script>
+  <script src="/js/exporter.js?v=28"></script>
   <script>
     initDisplayControls();
 
@@ -70,6 +81,35 @@
     const homeNavLink = document.getElementById('homeNavLink');
     const settingsNavLink = document.getElementById('settingsNavLink');
     const resultsCard = document.getElementById('resultsCard');
+    const wrongModal = document.getElementById('wrongQuestionsModal');
+    const wqModalTitle = document.getElementById('wqModalTitle');
+    const wqModalSub = document.getElementById('wqModalSub');
+    const wqModalList = document.getElementById('wqModalList');
+
+    document.getElementById('wqModalCloseBtn').addEventListener('click', () => wrongModal.classList.remove('open'));
+    wrongModal.addEventListener('click', e => { if (e.target === wrongModal) wrongModal.classList.remove('open'); });
+
+    function openWrongQuestionsReview(p) {
+      if (!p) return;
+      wqModalTitle.textContent = `${p.name || 'Student'} \u2014 Question Review`;
+      wqModalSub.textContent = p.disconnected
+        ? `Disconnected \u2022 ${p.correctCount || 0} / ${p.totalQuestions || 0} correct \u2022 ${p.points || 0} pts`
+        : `Rank #${p.rank || 1} \u2022 ${p.correctCount || 0} / ${p.totalQuestions || 0} correct \u2022 ${p.points || 0} pts`;
+
+      const wrong = Array.isArray(p.wrongQuestions) ? p.wrongQuestions : [];
+      if (wrong.length === 0) {
+        wqModalList.innerHTML = `<div class="empty-state" style="padding:1.6rem 0.75rem;">${p.disconnected ? 'No missed questions recorded before disconnecting.' : 'Perfect score! No questions got wrong.'}</div>`;
+      } else {
+        wqModalList.innerHTML = wrong.map(wq => `
+          <div style="padding:0.75rem 0.9rem;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);font-size:0.86rem;">
+            <div style="font-weight:700;margin-bottom:0.35rem;color:var(--text);">Q${escapeHtml(wq.questionNumber)}: ${escapeHtml(wq.questionText)}</div>
+            <div style="color:#ef4444;font-weight:600;">Chosen: ${escapeHtml(wq.chosen || 'No answer')}</div>
+            <div style="color:#16a34a;font-weight:600;margin-top:0.15rem;">Correct: ${escapeHtml(wq.correct)}</div>
+          </div>
+        `).join('');
+      }
+      wrongModal.classList.add('open');
+    }
 
     let currentUser = null;
     let resultData = null;
@@ -313,8 +353,9 @@
                   ${qList.map(qq => {
                     const maxM = Math.max(1, Number(qq.maxMarks) || 1);
                     const curAwarded = qq.awardedMarks !== undefined ? Number(qq.awardedMarks) : (qq.isCorrect === true ? maxM : 0);
+                    const cardClass = selectedP.corrected ? (curAwarded === maxM ? 'is-correct' : 'is-incorrect') : '';
                     return `
-                      <div class="quiz-q-card">
+                      <div class="quiz-q-card ${cardClass}">
                         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;">
                           <strong>Question ${qq.questionNumber} (Max ${maxM} mark${maxM === 1 ? '' : 's'})</strong>
                           <div style="display:flex;align-items:center;gap:0.4rem;">
@@ -414,17 +455,22 @@
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.9rem;">
           <div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-              <span class="badge">${participants.length} Participants</span>
+              <span class="badge">${participants.length} Participant${participants.length === 1 ? '' : 's'}</span>
+              <span class="badge">Tap a row to review missed questions</span>
             </div>
             <h2 style="margin:0.65rem 0 0.25rem;">${escapeHtml(resultData.challengeName)}</h2>
             <p style="margin:0;font-size:0.84rem;color:var(--text-muted);">
               Finished ${new Date(resultData.finishedAt).toLocaleString()}
             </p>
           </div>
-          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-            <button id="exportJpgBtn" type="button" class="btn btn-secondary">Export JPEG</button>
-            <button id="exportPdfBtn" type="button" class="btn btn-primary">Export PDF</button>
-          </div>
+          ${!isStudentView ? `
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+              <button id="exportJpgBtn" type="button" class="btn btn-secondary">Export JPEG</button>
+              <button id="exportPdfBtn" type="button" class="btn btn-primary">Export PDF</button>
+            </div>
+          ` : `
+            <a href="/student" class="btn btn-secondary btn-sm">&larr; Back to Home</a>
+          `}
         </div>
 
         <div class="results-table-wrap">
@@ -435,18 +481,27 @@
             <div style="text-align:right;">Points</div>
           </div>
           ${participants.map((p, idx) => `
-            <div class="results-row participant-result-row" data-idx="${idx}">
-              <div style="font-weight:800;">${emojis[p.rank] ? `${emojis[p.rank]} #${p.rank}` : `#${p.rank}`}</div>
+            <div class="results-row participant-result-row" data-idx="${idx}" title="Click to review missed questions">
+              <div style="font-weight:800;">${p.disconnected ? '&mdash;' : (emojis[p.rank] ? `${emojis[p.rank]} #${p.rank}` : `#${p.rank}`)}</div>
               <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);">${escapeHtml(p.name)}</div>
               <div style="color:var(--text-secondary);font-weight:600;">${p.correctCount} / ${p.totalQuestions}</div>
-              <div style="text-align:right;font-weight:800;font-variant-numeric:tabular-nums;">${p.points} pts</div>
+              <div style="text-align:right;font-weight:800;font-variant-numeric:tabular-nums;">${p.disconnected ? '<span class="status-disconnected">Disconnected</span>' : `${p.points} pts`}</div>
             </div>
           `).join('')}
         </div>
       `;
 
-      document.getElementById('exportJpgBtn').addEventListener('click', () => { exportResultsAsJpeg(resultData); showToast('Exported as JPEG'); });
-      document.getElementById('exportPdfBtn').addEventListener('click', () => { exportResultsAsPdf(resultData); showToast('Exported as PDF'); });
+      resultsCard.querySelectorAll('.participant-result-row').forEach(row => {
+        row.addEventListener('click', () => {
+          const p = participants[Number(row.dataset.idx)];
+          openWrongQuestionsReview(p);
+        });
+      });
+
+      const jpgBtn = document.getElementById('exportJpgBtn');
+      const pdfBtn = document.getElementById('exportPdfBtn');
+      if (jpgBtn) jpgBtn.addEventListener('click', () => { exportResultsAsJpeg(resultData); showToast('Exported as JPEG'); });
+      if (pdfBtn) pdfBtn.addEventListener('click', () => { exportResultsAsPdf(resultData); showToast('Exported as PDF'); });
     }
 
     init();

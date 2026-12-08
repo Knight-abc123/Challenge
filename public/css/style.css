@@ -301,7 +301,7 @@ textarea:not(.chat-textarea), textarea.input-box:not(.chat-textarea), .live-quiz
 }
 .nav-pill:hover { color: var(--text); }
 .nav-pill:active, .auth-tab:active { transform: scale(0.95); }
-.nav-pill.active { background: var(--accent); color: var(--accent-text); }
+.nav-pill.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .nav-pills.has-glide .nav-pill.active { background: transparent; color: var(--accent-text); }
 
 .segmented-pills {
@@ -582,7 +582,7 @@ body:has(.site-footer:not(.minimized)) .floating-next-bar { bottom: 4.65rem; }
 .auth-card { width: 100%; max-width: min(30rem, 94vw); margin: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.65rem; box-shadow: var(--shadow-md); }
 .auth-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; background: var(--bg); padding: 0.25rem; border-radius: var(--radius-pill); border: 1px solid var(--border); margin-bottom: 1.25rem; }
 .auth-tab { position: relative; z-index: 1; border: none; background: transparent; color: var(--text-secondary); font-weight: 700; font-size: 0.86rem; padding: 0.55rem 0.75rem; border-radius: var(--radius-pill); cursor: pointer; text-align: center; transition: color 0.16s ease, transform 0.12s var(--ease); }
-.auth-tab.active { background: var(--accent); color: var(--accent-text); }
+.auth-tab.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .auth-tabs.has-glide .auth-tab.active { background: transparent; color: var(--accent-text); }
 .auth-field { margin-bottom: 0.9rem; }
 .oauth-stack { display: flex; flex-direction: column; gap: 0.65rem; margin-top: 0.9rem; }
@@ -664,11 +664,11 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   .btn-secondary:hover:not(:disabled), .oauth-btn:hover { background: var(--surface-2); border-color: var(--border); }
 }
 
-/* Live-Session Student NOOR-O Mascot (UNTOUCHED) */
+/* Live-Session Student NOOR-O Mascot (Proportionally scaled with display size) */
 .mascot-container {
   position: fixed;
-  bottom: 5.2rem;
-  left: 1rem;
+  bottom: calc(5.2rem * var(--ui-scale));
+  left: calc(1rem * var(--ui-scale));
   z-index: 45;
   display: none;
   align-items: flex-end;
@@ -678,11 +678,11 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
 .mascot-container.visible { display: flex; }
 .mascot-container.hidden { opacity: 0; pointer-events: none; transform: translateY(20px) scale(0.9); }
 .mascot-avatar {
-  width: 6.2rem;
-  height: 6.2rem;
+  width: calc(6.2rem * var(--ui-scale));
+  height: calc(6.2rem * var(--ui-scale));
   border-radius: 50%;
   background: var(--surface);
-  border: 3px solid var(--text);
+  border: calc(3px * var(--ui-scale)) solid var(--text);
   box-shadow: var(--shadow-lg);
   display: flex;
   align-items: center;
@@ -691,19 +691,19 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   position: relative;
   flex-shrink: 0;
 }
-.mascot-avatar svg { width: 4.4rem; height: 4.4rem; fill: currentColor; }
+.mascot-avatar svg { width: calc(4.4rem * var(--ui-scale)); height: calc(4.4rem * var(--ui-scale)); fill: currentColor; }
 .mascot-bubble {
   position: absolute;
-  bottom: calc(100% - 1.15rem);
-  left: calc(100% - 0.55rem);
+  bottom: calc(100% - (1.15rem * var(--ui-scale)));
+  left: calc(100% - (0.55rem * var(--ui-scale)));
   width: max-content;
-  max-width: min(19.5rem, calc(100vw - 8.5rem));
+  max-width: min(calc(19.5rem * var(--ui-scale)), calc(100vw - 8.5rem));
   background: var(--surface);
   color: var(--text);
-  border: 2px solid var(--text);
-  border-radius: 1.25rem 1.25rem 1.25rem 0.25rem;
-  padding: 0.75rem 1.15rem;
-  font-size: 0.96rem;
+  border: calc(2px * var(--ui-scale)) solid var(--text);
+  border-radius: calc(1.25rem * var(--ui-scale)) calc(1.25rem * var(--ui-scale)) calc(1.25rem * var(--ui-scale)) calc(0.25rem * var(--ui-scale));
+  padding: calc(0.75rem * var(--ui-scale)) calc(1.15rem * var(--ui-scale));
+  font-size: calc(0.96rem * var(--ui-scale));
   font-weight: 700;
   line-height: 1.35;
   box-shadow: var(--shadow-lg);
@@ -722,7 +722,7 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s;
 }
 
-/* NOOR-O AI Assistant (Teachers & Student Home - bottom right above footer) */
+/* NOOR-O AI Floating Action Button (Dead-center icon) */
 .noor-ai-fab {
   position: fixed;
   right: 1.15rem;
@@ -735,8 +735,8 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   border: none !important;
   box-shadow: var(--shadow-lg);
   display: none;
-  align-items: center;
-  justify-content: center;
+  align-items: center !important;
+  justify-content: center !important;
   cursor: pointer;
   padding: 0 !important;
   margin: 0 !important;
@@ -756,11 +756,12 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   flex-shrink: 0;
 }
 
+/* NOOR-O AI Window Panel (Normal & Fullscreen with History Sidebar) */
 .noor-ai-panel {
   position: fixed;
   right: 1.15rem;
   bottom: 8.4rem;
-  width: min(25.5rem, calc(100vw - 1.5rem));
+  width: min(26.5rem, calc(100vw - 1.5rem));
   max-height: min(33rem, calc(100dvh - 10rem));
   background: var(--surface);
   border: 1px solid var(--border-strong);
@@ -776,7 +777,7 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   pointer-events: none;
   transform: translate3d(0, 14px, 0) scale(0.96);
   transform-origin: bottom right;
-  transition: opacity 0.18s var(--ease), transform 0.2s var(--ease), visibility 0s linear 0.2s;
+  transition: opacity 0.18s var(--ease), transform 0.2s var(--ease), visibility 0s linear 0.18s, width 0.24s var(--ease), height 0.24s var(--ease), inset 0.24s var(--ease);
 }
 .noor-ai-panel.open {
   opacity: 1;
@@ -785,17 +786,36 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   transform: translate3d(0, 0, 0) scale(1);
   transition: opacity 0.18s var(--ease), transform 0.2s var(--ease), visibility 0s;
 }
+
+/* Fullscreen Mode */
+.noor-ai-panel.is-fullscreen {
+  position: fixed !important;
+  inset: 0.75rem !important;
+  width: auto !important;
+  max-width: none !important;
+  height: auto !important;
+  max-height: none !important;
+  border-radius: var(--radius-lg) !important;
+  z-index: 99 !important;
+  transform: none !important;
+}
+
 @media (max-width: 900px) {
   body:has(.site-footer:not(.minimized)) .noor-ai-fab { bottom: 7.45rem; }
-  body:has(.site-footer:not(.minimized)) .noor-ai-panel { bottom: 11.2rem; max-height: calc(100dvh - 12.2rem); }
+  body:has(.site-footer:not(.minimized)) .noor-ai-panel:not(.is-fullscreen) { bottom: 11.2rem; max-height: calc(100dvh - 12.2rem); }
 }
 @media (max-width: 600px) {
   .noor-ai-fab { right: 0.85rem; }
-  .noor-ai-panel {
+  .noor-ai-panel:not(.is-fullscreen) {
     left: 0.7rem;
     right: 0.7rem;
     width: auto;
     max-height: calc(100dvh - 10.5rem);
+  }
+  .noor-ai-panel.is-fullscreen {
+    inset: 0 !important;
+    border-radius: 0 !important;
+    border: none !important;
   }
 }
 
@@ -806,8 +826,40 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   gap: 0.5rem;
   padding-bottom: 0.45rem;
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 .noor-ai-title-wrap { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+.noor-ai-header-actions { display: flex; align-items: center; gap: 0.3rem; }
+
+.noor-ctrl-btn {
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.12s ease, transform 0.1s var(--ease), border-color 0.12s ease;
+  flex-shrink: 0;
+}
+.noor-ctrl-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.noor-ctrl-btn:active { transform: scale(0.92); }
+.noor-ctrl-btn svg { width: 0.95rem; height: 0.95rem; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.noor-close-btn {
+  background: rgba(239, 68, 68, 0.12) !important;
+  border-color: rgba(239, 68, 68, 0.35) !important;
+  color: #ef4444 !important;
+}
+.noor-close-btn:hover {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+  border-color: #ef4444 !important;
+}
+
 .noor-ai-mini-face {
   width: 1.85rem;
   height: 1.85rem;
@@ -831,6 +883,86 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   margin: 0 auto;
   flex-shrink: 0;
 }
+
+.noor-ai-body-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 0.65rem;
+  position: relative;
+  overflow: hidden;
+}
+
+/* History Sidebar (visible only in fullscreen or toggled via hamburger) */
+.noor-ai-sidebar {
+  width: 15rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  display: none;
+  flex-direction: column;
+  padding: 0.55rem;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  min-height: 0;
+}
+.noor-ai-panel.is-fullscreen .noor-ai-sidebar {
+  display: flex;
+}
+.noor-ai-panel.is-fullscreen.sidebar-collapsed .noor-ai-sidebar {
+  display: none !important;
+}
+@media (max-width: 720px) {
+  .noor-ai-panel.is-fullscreen .noor-ai-sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(16rem, 80vw);
+    z-index: 10;
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+.noor-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+}
+.noor-conv-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 0;
+}
+.noor-conv-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.noor-conv-item:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.noor-conv-item.active { border-color: var(--accent); background: var(--surface-hover); }
+.noor-conv-title { font-size: 0.82rem; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.noor-conv-time { font-size: 0.68rem; color: var(--text-muted); }
+
+.noor-ai-main-chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 0.55rem;
+}
+
 .noor-ai-disclaimers {
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -839,6 +971,7 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   font-size: 0.7rem;
   line-height: 1.35;
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 .noor-ai-messages {
   flex: 1;
@@ -854,6 +987,10 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   gap: 0.6rem;
   font-size: 0.84rem;
 }
+.noor-ai-panel.is-fullscreen .noor-ai-messages {
+  max-height: none !important;
+}
+
 .noor-msg {
   display: flex;
   flex-direction: column;
@@ -888,6 +1025,7 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
 }
 .noor-chip:hover { background: var(--surface-hover); }
 .noor-chip:active { transform: scale(0.95); }
+
 .noor-challenge-card {
   background: var(--surface);
   border: 1.5px solid var(--text);
@@ -898,6 +1036,16 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   gap: 0.45rem;
 }
 .noor-challenge-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+
+.noor-bottom-disclaimer {
+  font-size: 0.67rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.25;
+  margin-top: 0.2rem;
+  padding: 0 0.25rem;
+  flex-shrink: 0;
+}
 
 .floating-chat-panel {
   position: fixed;

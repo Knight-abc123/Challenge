@@ -607,6 +607,14 @@ function extractChallengeFromAiReply(replyText) {
   return lastValid;
 }
 
+function cleanAiOutputText(rawText) {
+  let cleaned = String(rawText || '')
+    .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
+    .replace(/^(\s*\*\s*(?:User question|Context|Persona|Relevant instruction):[^\n]*\n*)+/gmi, '')
+    .trim();
+  return cleaned;
+}
+
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '10mb' }));
@@ -1028,7 +1036,7 @@ app.get('/api/auth/oauth/github/callback', async (req, res) => {
   } catch (err) { res.status(500).send('GitHub login failed: ' + err.message); }
 });
 
-// NOOR-O AI Assistant with automatic resilient model fallback cascade
+// NOOR-O AI Assistant: using native system_instruction, thinking suppression, and resilient model fallback
 app.post('/api/noor/chat', async (req, res) => {
   const user = getAuthUser(req);
   const role = (user && user.role === 'teacher') ? 'teacher' : 'student';
@@ -1046,13 +1054,12 @@ app.post('/api/noor/chat', async (req, res) => {
   if (!cleanMsg) return res.status(400).json({ error: 'Message is required.' });
 
   const teacherSystemPrompt = `You are NOOR-O, the built-in AI assistant for teachers on Challenges (challenge.503305404.xyz).
-Your job:
-1. Help teachers with technical issues on Challenges (creating/editing MCQ or written quizzes, importing/exporting .json files, live hosting, student groups, 16-character Teacher IDs, quiz manual grading, email verification).
-2. Generate standalone questions OR full MCQ challenges / written Quizzes in valid JSON format whenever requested.
-3. CRITICAL ESCALATION RULE: If a technical issue or bug is too complicated, account-specific, or you cannot resolve it cleanly, IMMEDIATELY tell the user to email challenge.support.xyz@gmail.com for direct support.
-4. Keep explanations clear, concise, and helpful.
+CRITICAL OUTPUT RULES:
+- Never output your internal thinking, chain of thought, planning notes, or scratchpads (e.g. do not output "* User question:", "* Context:", "* Persona:").
+- Output ONLY your final conversational answer directly to the teacher.
+- If the issue is too complex, account-specific, or a technical bug, IMMEDIATELY tell them to email challenge.support.xyz@gmail.com.
 
-When generating questions, a standalone question, or a full challenge/quiz, ALWAYS output a valid JSON object inside a \`\`\`json ... \`\`\` code block matching ONE of these two exact schemas so the teacher can upload it directly to their Challenges page:
+When generating questions, standalone questions, or full challenges/quizzes, ALWAYS output valid JSON inside a \`\`\`json ... \`\`\` code block following this format:
 
 MCQ Challenge schema:
 \`\`\`json
@@ -1073,7 +1080,6 @@ MCQ Challenge schema:
   ]
 }
 \`\`\`
-(For multiple-answer MCQ questions, set "isMultiple": true and "correct": ["A", "C"] with 2 or 3 correct letters and at least 1 incorrect option.)
 
 Written Quiz schema:
 \`\`\`json
@@ -1085,28 +1091,25 @@ Written Quiz schema:
   "questions": [
     {
       "text": "Written question prompt?",
-      "modelAnswer": "Clear reference model answer...",
+      "modelAnswer": "Model reference answer...",
       "maxMarks": 2
     }
   ]
 }
 \`\`\``;
 
-  const studentSystemPrompt = `You are NOOR-O, a friendly multi-use study buddy and technical support assistant for students on Challenges (challenge.503305404.xyz).
-Your job:
-1. Help students study: explain concepts clearly, quiz them with practice questions in text, summarize topics, give memory tips, and help review subjects.
-2. Help students with basic technical support on Challenges (joining with a 6-digit code, adding a teacher using their 16-character Teacher ID, checking quiz results and history, changing accessibility/contrast settings).
-3. CRITICAL ESCALATION RULE: If a technical problem gets too complicated, involves account/data recovery, or cannot be solved with certainty, IMMEDIATELY suggest emailing challenge.support.xyz@gmail.com for help.
-4. Keep answers friendly, accurate, and concise.`;
+  const studentSystemPrompt = `You are NOOR-O, a friendly study buddy and tech support assistant for students on Challenges (challenge.503305404.xyz).
+CRITICAL OUTPUT RULES:
+- Never output your internal thoughts, outline, planning, or scratchpad notes (never output bullets like "* User question:", "* Context:", "* Persona:").
+- Speak directly, kindly, and concisely to the student.
+- Help them study, review, and explain concepts simply.
+- For technical support on Challenges (joining games with 6-digit codes, adding teachers via 16-character Teacher IDs, checking results), explain clearly.
+- If an issue is too complicated or you cannot solve it, IMMEDIATELY instruct them to email challenge.support.xyz@gmail.com.`;
 
   const sysPrompt = role === 'teacher' ? teacherSystemPrompt : studentSystemPrompt;
-  const safeHist = Array.isArray(history) ? history.slice(-10) : [];
+  const safeHist = Array.isArray(history) ? history.slice(-8) : [];
 
-  const contents = [
-    { role: 'user', parts: [{ text: `SYSTEM INSTRUCTIONS:\n${sysPrompt}\n\nAcknowledge and follow these instructions.` }] },
-    { role: 'model', parts: [{ text: 'Understood. I am NOOR-O and will follow all instructions.' }] }
-  ];
-
+  const contents = [];
   for (const h of safeHist) {
     if (!h || !h.text) continue;
     contents.push({
@@ -1116,7 +1119,6 @@ Your job:
   }
   contents.push({ role: 'user', parts: [{ text: cleanMsg }] });
 
-  // Model cascade: try configured model first, then fall back on 503/429
   const configured = (process.env.GEMMA_MODEL || 'gemma-4-26b-a4b-it').trim();
   const modelsToTry = [...new Set([
     configured,
@@ -1131,20 +1133,29 @@ Your job:
   for (const candidateModel of modelsToTry) {
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const requestPayload = {
+        system_instruction: {
+          parts: [{ text: sysPrompt }]
+        },
+        contents,
+        generationConfig: {
+          temperature: 0.65,
+          maxOutputTokens: 2048,
+          thinkingConfig: { thinkingBudget: 0 }
+        }
+      };
+
       const apiRes = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents,
-          generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
-        })
+        body: JSON.stringify(requestPayload)
       });
 
       const data = await apiRes.json();
 
       if (apiRes.status === 503 || apiRes.status === 429) {
         lastErrorMsg = (data && data.error && data.error.message) || `Status ${apiRes.status}`;
-        continue; // Try next model in cascade
+        continue;
       }
 
       if (!apiRes.ok) {
@@ -1154,7 +1165,13 @@ Your job:
 
       const candidate = data && data.candidates && data.candidates[0];
       const parts = (candidate && candidate.content && candidate.content.parts) || [];
-      const replyText = parts.map(p => p.text || '').join('').trim();
+      // Filter out internal thought parts from reasoning models
+      const textParts = parts.filter(p => !p.thought && typeof p.text === 'string').map(p => p.text);
+      let replyText = cleanAiOutputText(textParts.join('').trim());
+
+      if (!replyText && parts.length > 0) {
+        replyText = cleanAiOutputText(parts.map(p => p.text || '').join('').trim());
+      }
       if (!replyText) continue;
 
       const generatedChallenge = role === 'teacher' ? extractChallengeFromAiReply(replyText) : null;
@@ -1555,7 +1572,8 @@ app.get('/api/results/:challengeId', (req, res) => {
           points: histEntry.points || 0,
           totalMarks: histEntry.totalMarks,
           corrected: Boolean(histEntry.corrected),
-          quizQuestions: histEntry.quizQuestions || []
+          quizQuestions: histEntry.quizQuestions || [],
+          wrongQuestions: []
         }]
       });
     }
@@ -2330,7 +2348,8 @@ function finishLiveSession(s) {
         submitted: Boolean(p.quizSubmitted),
         correctCount: 0,
         totalQuestions,
-        quizQuestions: qList
+        quizQuestions: qList,
+        wrongQuestions: []
       };
     });
 

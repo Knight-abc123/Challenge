@@ -614,7 +614,7 @@ const NOOR_FACE_SVG = `
   </svg>
 `;
 
-// Live-Session Student NOOR-O Companion (UNTOUCHED)
+// Live-Session Student NOOR-O Companion (scales with --ui-scale via style.css)
 function initMascotCompanion() {
   if (document.getElementById('mascotWidget')) return;
 
@@ -623,7 +623,7 @@ function initMascotCompanion() {
   mascotEl.className = 'mascot-container';
   mascotEl.innerHTML = `
     <div class="mascot-avatar" id="mascotAvatar">
-      <svg viewBox="0 0 100 100" style="display:block;width:100%;height:100%;">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
         <path d="M50 15 C28 15 20 32 20 54 C20 74 32 85 50 85 C68 85 80 74 80 54 C80 32 72 15 50 15 Z" fill="#ffffff" stroke="#09090b" stroke-width="5"/>
         <circle cx="38" cy="48" r="5" fill="#09090b"/>
         <circle cx="62" cy="48" r="5" fill="#09090b"/>
@@ -677,14 +677,70 @@ function initMascotCompanion() {
 
 document.addEventListener('DOMContentLoaded', () => initMascotCompanion());
 
-// NOOR-O AI Chatbot (Teachers & Student Home - bottom right above footer)
+// NOOR-O AI Chatbot (Teachers & Student Home - bottom right above footer + fullscreen + 15-day history)
 function initNoorAiAssistant(options = {}) {
   if (document.getElementById('noorAiFab')) return window.__noorAi;
 
   const role = options.role === 'teacher' ? 'teacher' : 'student';
+  const STORAGE_KEY = `noor_ai_chats_v1_${role}`;
+  const FIFTEEN_DAYS_MS = 15 * 24 * 60 * 60 * 1000;
+
   let visibleAllowed = options.initialVisible !== false;
-  const chatHistory = [];
+  let isFullscreen = false;
+  let sidebarCollapsed = window.innerWidth <= 720;
   let isSending = false;
+  let conversations = [];
+  let activeConvId = null;
+
+  function loadAndPruneConversations() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const now = Date.now();
+      if (Array.isArray(raw)) {
+        conversations = raw.filter(c => c && c.id && Array.isArray(c.messages) && (now - (c.updatedAt || c.createdAt || now)) < FIFTEEN_DAYS_MS);
+      } else {
+        conversations = [];
+      }
+    } catch {
+      conversations = [];
+    }
+    saveConversations();
+  }
+
+  function saveConversations() {
+    const now = Date.now();
+    conversations = conversations
+      .filter(c => (now - (c.updatedAt || c.createdAt || now)) < FIFTEEN_DAYS_MS)
+      .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
+      .slice(0, 40);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
+    } catch {}
+  }
+
+  function getActiveConversation() {
+    if (!activeConvId) return null;
+    return conversations.find(c => c.id === activeConvId) || null;
+  }
+
+  function ensureActiveConversation(firstTitle) {
+    let conv = getActiveConversation();
+    if (!conv) {
+      const now = Date.now();
+      conv = {
+        id: `nc_${now.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        title: String(firstTitle || 'New Chat').slice(0, 48),
+        createdAt: now,
+        updatedAt: now,
+        messages: []
+      };
+      conversations.unshift(conv);
+      activeConvId = conv.id;
+    }
+    return conv;
+  }
+
+  loadAndPruneConversations();
 
   const fab = document.createElement('button');
   fab.id = 'noorAiFab';
@@ -697,29 +753,55 @@ function initNoorAiAssistant(options = {}) {
 
   const panel = document.createElement('div');
   panel.id = 'noorAiPanel';
-  panel.className = 'noor-ai-panel';
+  panel.className = 'noor-ai-panel' + (sidebarCollapsed ? ' sidebar-collapsed' : '');
   panel.innerHTML = `
     <div class="noor-ai-header">
       <div class="noor-ai-title-wrap">
+        <button id="noorAiHistoryToggleBtn" type="button" class="noor-ctrl-btn" title="Toggle chat history" aria-label="Toggle chat history" style="display:none;">
+          <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
         <span class="noor-ai-mini-face">${NOOR_FACE_SVG.trim()}</span>
         <strong style="font-size:0.92rem;">NOOR-O</strong>
         <span class="badge">${role === 'teacher' ? 'Teacher AI' : 'Study Buddy'}</span>
       </div>
-      <div style="display:flex;gap:0.35rem;">
-        <button id="noorAiClearBtn" type="button" class="btn btn-secondary btn-sm" style="padding:0.25rem 0.55rem;font-size:0.72rem;">Clear</button>
-        <button id="noorAiCloseBtn" type="button" class="btn btn-secondary btn-sm" style="padding:0.25rem 0.55rem;font-size:0.72rem;">Close</button>
+      <div class="noor-ai-header-actions">
+        <button id="noorAiExpandBtn" type="button" class="noor-ctrl-btn" title="Fullscreen" aria-label="Toggle fullscreen">
+          <svg id="noorAiExpandIcon" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+        <button id="noorAiMinBtn" type="button" class="noor-ctrl-btn" title="Minimize" aria-label="Minimize NOOR-O">
+          <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button id="noorAiCloseBtn" type="button" class="noor-ctrl-btn noor-close-btn" title="Exit NOOR-O" aria-label="Exit NOOR-O">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
     </div>
-    <div class="noor-ai-disclaimers">
-      <div>&bull; Messages sent to NOOR-O go through Google services.</div>
-      <div>&bull; NOOR-O is an AI and can be inaccurate and make mistakes.</div>
-    </div>
-    <div id="noorAiMessages" class="noor-ai-messages"></div>
-    <div class="chat-input-bar">
-      <textarea id="noorAiInput" rows="1" maxlength="1800" class="chat-textarea" placeholder="${role === 'teacher' ? 'Ask for tech help or generate a quiz...' : 'Ask a study question or tech help...'}"></textarea>
-      <button id="noorAiSendBtn" type="button" class="chat-send-btn" aria-label="Send to NOOR-O">
-        <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-      </button>
+
+    <div class="noor-ai-body-layout">
+      <aside id="noorAiSidebar" class="noor-ai-sidebar">
+        <div class="noor-sidebar-head">
+          <strong style="font-size:0.8rem;color:var(--text);">Chat History</strong>
+          <button id="noorAiNewChatBtn" type="button" class="btn btn-primary btn-sm" style="padding:0.2rem 0.55rem;font-size:0.7rem;">+ New Chat</button>
+        </div>
+        <div id="noorAiConvList" class="noor-conv-list"></div>
+      </aside>
+
+      <div class="noor-ai-main-chat">
+        <div class="noor-ai-disclaimers">
+          <div>&bull; Messages sent to NOOR-O go through Google services.</div>
+          <div>&bull; NOOR-O is an AI and can be inaccurate and make mistakes.</div>
+        </div>
+        <div id="noorAiMessages" class="noor-ai-messages"></div>
+        <div>
+          <div class="chat-input-bar">
+            <textarea id="noorAiInput" rows="1" maxlength="1800" class="chat-textarea" placeholder="${role === 'teacher' ? 'Ask for tech help or generate a quiz...' : 'Ask a study question or tech help...'}"></textarea>
+            <button id="noorAiSendBtn" type="button" class="chat-send-btn" aria-label="Send to NOOR-O">
+              <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
+          <div class="noor-bottom-disclaimer">Chats are automatically deleted after 15 days.</div>
+        </div>
+      </div>
     </div>
   `;
   document.body.appendChild(panel);
@@ -728,7 +810,12 @@ function initNoorAiAssistant(options = {}) {
   const inputEl = document.getElementById('noorAiInput');
   const sendBtn = document.getElementById('noorAiSendBtn');
   const closeBtn = document.getElementById('noorAiCloseBtn');
-  const clearBtn = document.getElementById('noorAiClearBtn');
+  const minBtn = document.getElementById('noorAiMinBtn');
+  const expandBtn = document.getElementById('noorAiExpandBtn');
+  const expandIcon = document.getElementById('noorAiExpandIcon');
+  const historyToggleBtn = document.getElementById('noorAiHistoryToggleBtn');
+  const newChatBtn = document.getElementById('noorAiNewChatBtn');
+  const convListEl = document.getElementById('noorAiConvList');
 
   function formatAiText(raw, stripJsonCard) {
     let text = String(raw || '');
@@ -762,6 +849,33 @@ function initNoorAiAssistant(options = {}) {
     setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 400);
   }
 
+  function renderSidebar() {
+    loadAndPruneConversations();
+    if (conversations.length === 0) {
+      convListEl.innerHTML = '<div style="padding:1rem 0.5rem;text-align:center;color:var(--text-muted);font-size:0.76rem;">No saved chats yet.</div>';
+      return;
+    }
+    convListEl.innerHTML = conversations.map(c => `
+      <button type="button" class="noor-conv-item ${c.id === activeConvId ? 'active' : ''}" data-cid="${escapeHtml(c.id)}">
+        <span class="noor-conv-title">${escapeHtml(c.title || 'Chat')}</span>
+        <span class="noor-conv-time">${new Date(c.updatedAt || c.createdAt).toLocaleDateString()}</span>
+      </button>
+    `).join('');
+
+    convListEl.querySelectorAll('.noor-conv-item').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        activeConvId = btn.dataset.cid;
+        if (window.innerWidth <= 720) {
+          sidebarCollapsed = true;
+          panel.classList.add('sidebar-collapsed');
+        }
+        renderSidebar();
+        renderMessages();
+      });
+    });
+  }
+
   function renderEmptyWelcome() {
     const chips = role === 'teacher'
       ? ['Generate a 5-question MCQ on Physics', 'Create a 3-question written Quiz', 'How do I host a live game?']
@@ -790,12 +904,14 @@ function initNoorAiAssistant(options = {}) {
   }
 
   function renderMessages() {
-    if (chatHistory.length === 0 && !isSending) {
+    const conv = getActiveConversation();
+    const msgList = conv ? conv.messages : [];
+    if (msgList.length === 0 && !isSending) {
       renderEmptyWelcome();
       return;
     }
     msgsEl.innerHTML = '';
-    chatHistory.forEach(item => {
+    msgList.forEach(item => {
       const wrap = document.createElement('div');
       wrap.className = `noor-msg ${item.role}`;
 
@@ -845,6 +961,7 @@ function initNoorAiAssistant(options = {}) {
               return;
             }
             item.uploaded = true;
+            saveConversations();
             upBtn.innerHTML = 'Uploaded &#10003;';
             showToast(`"${ch.name}" uploaded to Challenges!`);
             window.dispatchEvent(new CustomEvent('noorChallengeUploaded', { detail: d }));
@@ -872,15 +989,33 @@ function initNoorAiAssistant(options = {}) {
     msgsEl.scrollTop = msgsEl.scrollHeight;
   }
 
+  function syncFullscreenUI() {
+    panel.classList.toggle('is-fullscreen', isFullscreen);
+    historyToggleBtn.style.display = isFullscreen ? 'inline-flex' : 'none';
+    expandBtn.title = isFullscreen ? 'Exit Fullscreen' : 'Fullscreen';
+    expandIcon.innerHTML = isFullscreen
+      ? '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>'
+      : '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
+    if (isFullscreen) {
+      renderSidebar();
+    }
+  }
+
   async function sendMessage() {
     const txt = inputEl.value.trim();
     if (!txt || isSending) return;
-    const historySnapshot = chatHistory.slice(-10).map(m => ({ role: m.role, text: m.text }));
-    chatHistory.push({ role: 'user', text: txt });
+    const conv = ensureActiveConversation(txt);
+    const historySnapshot = conv.messages.slice(-10).map(m => ({ role: m.role, text: m.text }));
+    conv.messages.push({ role: 'user', text: txt });
+    conv.updatedAt = Date.now();
+    if (conv.messages.length === 1) conv.title = txt.slice(0, 48);
+    saveConversations();
+
     inputEl.value = '';
     inputEl.style.height = 'auto';
     isSending = true;
     sendBtn.disabled = true;
+    renderSidebar();
     renderMessages();
 
     try {
@@ -890,21 +1025,24 @@ function initNoorAiAssistant(options = {}) {
         body: JSON.stringify({ message: txt, history: historySnapshot })
       });
       const d = await res.json();
-      chatHistory.push({
+      conv.messages.push({
         role: 'model',
         text: d.reply || 'Sorry, I could not respond right now. Please email challenge.support.xyz@gmail.com for assistance.',
         generatedChallenge: d.generatedChallenge || null,
         uploaded: false
       });
     } catch {
-      chatHistory.push({
+      conv.messages.push({
         role: 'model',
         text: 'Connection error reaching NOOR-O. If this continues, please email challenge.support.xyz@gmail.com.',
         generatedChallenge: null
       });
     } finally {
+      conv.updatedAt = Date.now();
+      saveConversations();
       isSending = false;
       sendBtn.disabled = false;
+      renderSidebar();
       renderMessages();
     }
   }
@@ -913,7 +1051,11 @@ function initNoorAiAssistant(options = {}) {
     const disabledInSettings = localStorage.getItem('disableNoorAi') === '1';
     const shouldShow = visibleAllowed && !disabledInSettings;
     fab.classList.toggle('visible', shouldShow);
-    if (!shouldShow) panel.classList.remove('open');
+    if (!shouldShow) {
+      panel.classList.remove('open');
+      isFullscreen = false;
+      syncFullscreenUI();
+    }
   }
 
   function setVisible(show) {
@@ -926,20 +1068,58 @@ function initNoorAiAssistant(options = {}) {
     const opening = !panel.classList.contains('open');
     panel.classList.toggle('open', opening);
     if (opening) {
+      renderMessages();
+      if (isFullscreen) renderSidebar();
       inputEl.focus();
       msgsEl.scrollTop = msgsEl.scrollHeight;
     }
   });
 
-  closeBtn.addEventListener('click', e => {
+  // Minimize: closes panel while keeping current chat active
+  minBtn.addEventListener('click', e => {
     e.stopPropagation();
+    isFullscreen = false;
+    syncFullscreenUI();
     panel.classList.remove('open');
   });
 
-  clearBtn.addEventListener('click', e => {
+  // Red X: exits fullscreen, closes panel, and exits the current chat session
+  closeBtn.addEventListener('click', e => {
     e.stopPropagation();
-    chatHistory.length = 0;
+    isFullscreen = false;
+    syncFullscreenUI();
+    panel.classList.remove('open');
+    activeConvId = null;
     renderMessages();
+  });
+
+  expandBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    isFullscreen = !isFullscreen;
+    if (isFullscreen && window.innerWidth > 720) {
+      sidebarCollapsed = false;
+      panel.classList.remove('sidebar-collapsed');
+    }
+    syncFullscreenUI();
+    setTimeout(() => { msgsEl.scrollTop = msgsEl.scrollHeight; }, 40);
+  });
+
+  historyToggleBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    sidebarCollapsed = !sidebarCollapsed;
+    panel.classList.toggle('sidebar-collapsed', sidebarCollapsed);
+  });
+
+  newChatBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    activeConvId = null;
+    if (window.innerWidth <= 720) {
+      sidebarCollapsed = true;
+      panel.classList.add('sidebar-collapsed');
+    }
+    renderSidebar();
+    renderMessages();
+    inputEl.focus();
   });
 
   inputEl.addEventListener('input', () => {
@@ -958,7 +1138,7 @@ function initNoorAiAssistant(options = {}) {
   });
 
   document.addEventListener('click', e => {
-    if (!panel.classList.contains('open')) return;
+    if (!panel.classList.contains('open') || isFullscreen) return;
     const path = e.composedPath ? e.composedPath() : [];
     if (path.includes(panel) || path.includes(fab) || panel.contains(e.target) || fab.contains(e.target)) {
       return;
