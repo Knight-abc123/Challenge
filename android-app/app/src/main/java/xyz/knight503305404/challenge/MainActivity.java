@@ -287,8 +287,6 @@ public class MainActivity extends Activity {
 
     private class AndroidBridge {
         @JavascriptInterface
-        
-        @JavascriptInterface
         public boolean isMaterialYouSupported() {
             return Build.VERSION.SDK_INT >= 31;
         }
@@ -317,6 +315,7 @@ public class MainActivity extends Activity {
             }
         }
 
+        @JavascriptInterface
         public void setSystemBarsColor(String hexColor, boolean isDark) {
             runOnUiThread(() -> applySystemBars(hexColor, isDark));
         }
