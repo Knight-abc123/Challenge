@@ -4,12 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Install Challenges App</title>
-  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-contrast',c);document.documentElement.setAttribute('data-no-anim',a);})();</script>
-  <link rel="icon" type="image/png" href="/icon-192.png?v=38" />
-  <link rel="apple-touch-icon" href="/favicon.png" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="/css/style.css?v=38" />
+  <script>(function(){var p=localStorage.getItem('themePref')||'auto',c=localStorage.getItem('contrastPref')||'standard',a=localStorage.getItem('disableAnimations')==='1'?'1':'0',t=(p==='light'||p==='dark')?p:(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'),bg=({light:{standard:'#f4f4f6',high:'#ffffff',soft:'#ecebe7'},dark:{standard:'#09090b',high:'#000000',soft:'#18181b'}}[t][c]||'#09090b'),d=document.documentElement;d.setAttribute('data-theme',t);d.setAttribute('data-contrast',c);d.setAttribute('data-no-anim',a);d.style.backgroundColor=bg;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',bg);var cs=document.querySelector('meta[name="color-scheme"]');if(cs)cs.setAttribute('content',t);var s=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(s)s.setAttribute('content',t==='dark'?'black-translucent':'default');try{if(window.AndroidBridge&&typeof window.AndroidBridge.setSystemBarsColor==='function')window.AndroidBridge.setSystemBarsColor(bg,t==='dark');}catch(e){}})();</script>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=39" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=39" />
+  <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png?v=39" />
+  <link rel="stylesheet" href="/css/style.css?v=39" />
   <style>
     .install-grid {
       display: grid;
@@ -75,13 +78,13 @@
   <header class="top-bar-wrap">
     <div class="top-pill">
       <div class="top-left">
-        <a href="/" class="icon-btn" aria-label="Home" title="Home">
+        <a id="installHomeBtn" href="/" class="icon-btn" aria-label="Home" title="Home">
           <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         </a>
         <h1 class="top-title">Install App</h1>
       </div>
       <div class="top-actions">
-        <a href="/auth" class="btn btn-secondary btn-sm">Sign In</a>
+        <a id="installSignInBtn" href="/auth" class="btn btn-secondary btn-sm">Sign In</a>
       </div>
     </div>
   </header>
@@ -189,9 +192,24 @@
     </div>
   </footer>
 
-  <script src="/js/common.js?v=38"></script>
+  <script src="/js/common.js?v=39"></script>
   <script>
     initDisplayControls();
+    (function syncInstallHeaderAuth() {
+      const signInBtn = document.getElementById('installSignInBtn');
+      const homeBtn = document.getElementById('installHomeBtn');
+      if (localStorage.getItem('authToken') && signInBtn) {
+        signInBtn.style.display = 'none';
+      }
+      fetchAuthState().then(data => {
+        if (data && data.user) {
+          if (signInBtn) signInBtn.remove();
+          if (homeBtn) homeBtn.href = data.user.role === 'student' ? '/student' : '/challenges';
+        } else if (signInBtn) {
+          signInBtn.style.display = '';
+        }
+      });
+    })();
   </script>
 </body>
 </html>

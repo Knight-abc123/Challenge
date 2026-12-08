@@ -632,7 +632,7 @@ let cachedFastNoorModel = null;
 let cachedFastNoorModelAt = 0;
 
 const app = express();
-app.get('/favicon.ico', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'icon-192.png')));
+app.get('/favicon.ico', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'favicon.png')));
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
