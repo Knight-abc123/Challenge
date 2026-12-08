@@ -608,11 +608,21 @@ function extractChallengeFromAiReply(replyText) {
 }
 
 function cleanAiOutputText(rawText) {
-  let cleaned = String(rawText || '')
+  return String(rawText || '')
     .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
+    .replace(/<\|thought\|>[\s\S]*?<\|thought\|>/gi, '')
     .replace(/^(\s*\*\s*(?:User question|Context|Persona|Relevant instruction):[^\n]*\n*)+/gmi, '')
     .trim();
-  return cleaned;
+}
+
+async function fetchWithTimeout(url, options, timeoutMs = 18000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const app = express();
@@ -1036,7 +1046,28 @@ app.get('/api/auth/oauth/github/callback', async (req, res) => {
   } catch (err) { res.status(500).send('GitHub login failed: ' + err.message); }
 });
 
-// NOOR-O AI Assistant: using native system_instruction, thinking suppression, and resilient model fallback
+function buildModelPayload(modelName, sysPrompt, contents, useThinkingConfig = true) {
+  const genConfig = {
+    temperature: 0.65,
+    maxOutputTokens: 2048
+  };
+  if (useThinkingConfig) {
+    if (modelName.startsWith('gemma-4') || modelName.startsWith('gemini-3') || modelName.startsWith('gemini-4') || modelName.includes('latest')) {
+      genConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
+    } else if (modelName.startsWith('gemini-2.5')) {
+      genConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
+  }
+  return {
+    system_instruction: {
+      parts: [{ text: sysPrompt }]
+    },
+    contents,
+    generationConfig: genConfig
+  };
+}
+
+// NOOR-O AI Assistant with model-specific thinkingConfig & resilient Dec 2026 free-tier fallback
 app.post('/api/noor/chat', async (req, res) => {
   const user = getAuthUser(req);
   const role = (user && user.role === 'teacher') ? 'teacher' : 'student';
@@ -1054,12 +1085,14 @@ app.post('/api/noor/chat', async (req, res) => {
   if (!cleanMsg) return res.status(400).json({ error: 'Message is required.' });
 
   const teacherSystemPrompt = `You are NOOR-O, the built-in AI assistant for teachers on Challenges (challenge.503305404.xyz).
-CRITICAL OUTPUT RULES:
-- Never output your internal thinking, chain of thought, planning notes, or scratchpads (e.g. do not output "* User question:", "* Context:", "* Persona:").
-- Output ONLY your final conversational answer directly to the teacher.
-- If the issue is too complex, account-specific, or a technical bug, IMMEDIATELY tell them to email challenge.support.xyz@gmail.com.
+HOW CHALLENGES WORKS (use this to answer tech questions accurately):
+- Creating challenges: Click the "+" card on the Challenges page -> choose "Create MCQ Challenge", "Create Full Quiz", or "Import Challenge (.json)".
+- Hosting a live game: Click any challenge card on the Challenges page, choose "Registered Students" (optionally filter by a Student Group) or "Public Link + 6-Digit Code", then click "Start the game". Share the join link or 6-digit code from the lobby, and click "Start Challenge" once students join.
+- Teacher ID: Every verified teacher has a unique 16-character Teacher ID shown in the Students sidebar and Settings; students add it to connect.
+- Quizzes: Written quizzes can be manually graded in Results by clicking each student and awarding marks per question.
+- CRITICAL ESCALATION RULE: Never output internal thoughts or scratchpads. If an issue is too complex, account-specific, or a bug, IMMEDIATELY tell the user to email challenge.support.xyz@gmail.com.
 
-When generating questions, standalone questions, or full challenges/quizzes, ALWAYS output valid JSON inside a \`\`\`json ... \`\`\` code block following this format:
+When generating questions, standalone questions, or full challenges/quizzes, ALWAYS output valid JSON inside a \`\`\`json ... \`\`\` code block matching one of these schemas:
 
 MCQ Challenge schema:
 \`\`\`json
@@ -1099,12 +1132,12 @@ Written Quiz schema:
 \`\`\``;
 
   const studentSystemPrompt = `You are NOOR-O, a friendly study buddy and tech support assistant for students on Challenges (challenge.503305404.xyz).
-CRITICAL OUTPUT RULES:
-- Never output your internal thoughts, outline, planning, or scratchpad notes (never output bullets like "* User question:", "* Context:", "* Persona:").
-- Speak directly, kindly, and concisely to the student.
-- Help them study, review, and explain concepts simply.
-- For technical support on Challenges (joining games with 6-digit codes, adding teachers via 16-character Teacher IDs, checking results), explain clearly.
-- If an issue is too complicated or you cannot solve it, IMMEDIATELY instruct them to email challenge.support.xyz@gmail.com.`;
+HOW CHALLENGES WORKS FOR STUDENTS:
+- Joining a public game: Enter the 6-digit Public Game Code on the Student home page and click Join.
+- Connecting to a teacher: Signed-in students click "+ Add Teacher" and enter the teacher's 16-character Teacher ID to see their live challenges, leaderboards, and points.
+- Viewing results & missed questions: Check "History" or "Quiz Results" on the Student home page.
+- Accessibility: Contrast themes, display scaling, and animation toggles are in Settings.
+- RULES: Never output internal thoughts or scratchpad notes. Keep answers friendly, accurate, and concise. If an issue is too complicated or account-specific, IMMEDIATELY instruct them to email challenge.support.xyz@gmail.com.`;
 
   const sysPrompt = role === 'teacher' ? teacherSystemPrompt : studentSystemPrompt;
   const safeHist = Array.isArray(history) ? history.slice(-8) : [];
@@ -1122,67 +1155,61 @@ CRITICAL OUTPUT RULES:
   const configured = (process.env.GEMMA_MODEL || 'gemma-4-26b-a4b-it').trim();
   const modelsToTry = [...new Set([
     configured,
-    'gemini-2.5-flash',
+    'gemma-4-26b-a4b-it',
     'gemma-4-31b-it',
-    'gemini-2.0-flash',
-    'gemma-4-26b-a4b-it'
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-flash-latest',
+    'gemini-2.5-flash'
   ])];
 
   let lastErrorMsg = '';
 
   for (const candidateModel of modelsToTry) {
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const requestPayload = {
-        system_instruction: {
-          parts: [{ text: sysPrompt }]
-        },
-        contents,
-        generationConfig: {
-          temperature: 0.65,
-          maxOutputTokens: 2048,
-          thinkingConfig: { thinkingBudget: 0 }
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    for (const useThinking of [true, false]) {
+      try {
+        const requestPayload = buildModelPayload(candidateModel, sysPrompt, contents, useThinking);
+        const apiRes = await fetchWithTimeout(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestPayload)
+        }, 18000);
+
+        const data = await apiRes.json();
+
+        if (!apiRes.ok) {
+          lastErrorMsg = (data && data.error && data.error.message) || `HTTP ${apiRes.status}`;
+          console.error('[NOOR-O]', candidateModel, apiRes.status, lastErrorMsg);
+          if (apiRes.status === 400 && useThinking && /thinking/i.test(lastErrorMsg)) {
+            continue; // Retry same model without thinkingConfig
+          }
+          break; // Move to next model in cascade
         }
-      };
 
-      const apiRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestPayload)
-      });
+        const candidate = data && data.candidates && data.candidates[0];
+        const parts = (candidate && candidate.content && candidate.content.parts) || [];
+        const textParts = parts.filter(p => !p.thought && typeof p.text === 'string').map(p => p.text);
+        let replyText = cleanAiOutputText(textParts.join('').trim());
 
-      const data = await apiRes.json();
+        if (!replyText && parts.length > 0) {
+          replyText = cleanAiOutputText(parts.map(p => p.text || '').join('').trim());
+        }
+        if (!replyText) break;
 
-      if (apiRes.status === 503 || apiRes.status === 429) {
-        lastErrorMsg = (data && data.error && data.error.message) || `Status ${apiRes.status}`;
-        continue;
+        const generatedChallenge = role === 'teacher' ? extractChallengeFromAiReply(replyText) : null;
+        return res.json({ reply: replyText, generatedChallenge });
+      } catch (err) {
+        lastErrorMsg = err.name === 'AbortError' ? 'Request timed out' : (err.message || 'Network error');
+        console.error('[NOOR-O]', candidateModel, lastErrorMsg);
+        break;
       }
-
-      if (!apiRes.ok) {
-        lastErrorMsg = (data && data.error && data.error.message) || `HTTP ${apiRes.status}`;
-        continue;
-      }
-
-      const candidate = data && data.candidates && data.candidates[0];
-      const parts = (candidate && candidate.content && candidate.content.parts) || [];
-      // Filter out internal thought parts from reasoning models
-      const textParts = parts.filter(p => !p.thought && typeof p.text === 'string').map(p => p.text);
-      let replyText = cleanAiOutputText(textParts.join('').trim());
-
-      if (!replyText && parts.length > 0) {
-        replyText = cleanAiOutputText(parts.map(p => p.text || '').join('').trim());
-      }
-      if (!replyText) continue;
-
-      const generatedChallenge = role === 'teacher' ? extractChallengeFromAiReply(replyText) : null;
-      return res.json({ reply: replyText, generatedChallenge });
-    } catch (err) {
-      lastErrorMsg = err.message || 'Network error';
     }
   }
 
   res.json({
-    reply: `NOOR-O is experiencing temporary capacity issues on all models (${lastErrorMsg}). Please try again in a moment, or email challenge.support.xyz@gmail.com for direct assistance.`,
+    reply: `NOOR-O is temporarily unable to respond (${lastErrorMsg || 'service busy'}). Please try again in a moment, or email challenge.support.xyz@gmail.com for direct assistance.`,
     generatedChallenge: null
   });
 });
