@@ -613,14 +613,15 @@ const NOOR_FACE_SVG = `
   </svg>
 `;
 
+// Live-Session Student NOOR-O Companion (scales with --ui-scale via style.css)
 function initMascotCompanion() {
-  if (document.getElementById('mascotWidget')) return;
+  if (document.getElementById('mascotWidget') || !document.body) return;
 
   const mascotEl = document.createElement('div');
   mascotEl.id = 'mascotWidget';
   mascotEl.className = 'mascot-container';
   mascotEl.innerHTML = `
-    <div class="mascot-avatar" id="mascotAvatar">
+    <div class="mascot-avatar" id="mascotAvatar" role="button" tabindex="0" aria-label="NOOR-O companion">
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <path d="M50 15 C28 15 20 32 20 54 C20 74 32 85 50 85 C68 85 80 74 80 54 C80 32 72 15 50 15 Z" fill="#ffffff" stroke="#09090b" stroke-width="5"/>
         <circle cx="38" cy="48" r="5" fill="#09090b"/>
@@ -638,31 +639,121 @@ function initMascotCompanion() {
   `;
   document.body.appendChild(mascotEl);
 
+  const avatar = document.getElementById('mascotAvatar');
   const bubble = document.getElementById('mascotBubble');
   const textEl = document.getElementById('mascotText');
+
   let bubbleTimer = null;
+  let hopTimer = null;
+  let sessionActive = false;
+  let lastMsg = '';
+  let lastMsgAt = 0;
+  const seenKeys = new Set();
+  const lastPickedByEvent = {};
 
-  bubble.addEventListener('click', () => bubble.classList.remove('show'));
+  const POOLS = {
+    lobby: [
+      "Warming up! Stay sharp.",
+      "Lock in—it's almost go time!",
+      "Take a breath, you've got this!",
+      "Eyes on the screen, fingers ready!"
+    ],
+    double_anim: [
+      "DOUBLE POINTS! Make it count!",
+      "2x points incoming—focus up!",
+      "Big points on the line right now!"
+    ],
+    question: [
+      "Read carefully, then strike!",
+      "Speed + accuracy = big points!",
+      "Trust your gut!",
+      "You know this one—let's go!",
+      "Quick eyes, steady tap!"
+    ],
+    answered: [
+      "Locked in! Fingers crossed...",
+      "Answer sent! Let's see how it lands.",
+      "Nice reflexes! Now we wait..."
+    ],
+    correct: [
+      "Boom! Spot on!",
+      "Clean hit! Keep that rolling!",
+      "Nailed it! Big points!",
+      "Too easy for you!",
+      "Sharp! Right on the money!"
+    ],
+    streak: [
+      "On fire! {streak} in a row!",
+      "Unstoppable! {streak}-question streak!",
+      "Pure momentum—{streak} straight!"
+    ],
+    wrong: [
+      "Shake it off—next one's yours!",
+      "Tough round! Bounce back strong.",
+      "Keep your head up, lots of game left!",
+      "Learning moment—get 'em on the next!"
+    ],
+    timeout: [
+      "Time flew! Ready up for the next!",
+      "Too close! Catch the next one early."
+    ],
+    leaderboard: [
+      "Climbing the board! Keep pushing!",
+      "Every point counts—stay locked in!",
+      "Currently #{rank}. Keep the pressure on!"
+    ],
+    podium: [
+      "Top {rank}! Defend that spot!",
+      "Podium energy! #{rank} right now!",
+      "Leading the pack at #{rank}!"
+    ],
+    quiz_start: [
+      "Take your time and check your work!",
+      "Read every prompt carefully—you've got this!",
+      "Steady pace wins the quiz!"
+    ],
+    quiz_progress: [
+      "Making great progress—keep going!",
+      "Halfway rhythm! Stay focused.",
+      "Nice flow! Double-check tough ones."
+    ],
+    quiz_submitted: [
+      "Submitted! Great effort!",
+      "All turned in—time to breathe!"
+    ],
+    finished: [
+      "What a match! GG!",
+      "Finished strong! #{rank} overall!",
+      "Great game—check your review!"
+    ],
+    tap: [
+      "You've got this!",
+      "Stay locked in!",
+      "Believe in the comeback!",
+      "Fast fingers win rounds!"
+    ]
+  };
 
-  function setVisible(show) {
-    const isHiddenPref = localStorage.getItem('hideMascot') === '1';
-    if (!show || isHiddenPref) {
-      mascotEl.classList.remove('visible');
-      bubble.classList.remove('show');
-    } else {
-      mascotEl.classList.add('visible');
-      mascotEl.classList.remove('hidden');
+  function pickLine(event, data = {}) {
+    const list = POOLS[event] || POOLS.tap;
+    let idx = Math.floor(Math.random() * list.length);
+    if (list.length > 1 && idx === lastPickedByEvent[event]) {
+      idx = (idx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
     }
+    lastPickedByEvent[event] = idx;
+    return list[idx]
+      .replace(/\{streak\}/g, String(data.streak || 2))
+      .replace(/\{rank\}/g, String(data.rank || 1))
+      .replace(/\{points\}/g, String(data.points || 0));
   }
 
-  function say(msg, duration = 4200) {
-    if (localStorage.getItem('hideMascot') === '1') return;
-    mascotEl.classList.add('visible');
-    mascotEl.classList.remove('hidden');
-    textEl.textContent = msg;
-    bubble.classList.add('show');
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => { bubble.classList.remove('show'); }, duration);
+  function triggerHop() {
+    if (isAnimationsDisabled()) return;
+    avatar.classList.remove('is-talking');
+    void avatar.offsetWidth;
+    avatar.classList.add('is-talking');
+    clearTimeout(hopTimer);
+    hopTimer = setTimeout(() => avatar.classList.remove('is-talking'), 450);
   }
 
   function hideBubble() {
@@ -670,10 +761,97 @@ function initMascotCompanion() {
     bubble.classList.remove('show');
   }
 
-  window.__mascot = { setVisible, say, hideBubble };
+  function setVisible(show) {
+    sessionActive = Boolean(show);
+    const isHiddenPref = localStorage.getItem('hideMascot') === '1';
+    if (!sessionActive || isHiddenPref) {
+      mascotEl.classList.remove('visible');
+      mascotEl.classList.add('hidden');
+      hideBubble();
+    } else {
+      mascotEl.classList.add('visible');
+      mascotEl.classList.remove('hidden');
+    }
+  }
+
+  function say(msg, duration = 3800, opts = {}) {
+    if (localStorage.getItem('hideMascot') === '1') return false;
+    if (!sessionActive && !opts.forceShow) return false;
+    const clean = String(msg || '').trim();
+    if (!clean) return false;
+
+    if (opts.key) {
+      if (seenKeys.has(opts.key)) return false;
+      seenKeys.add(opts.key);
+      if (seenKeys.size > 120) {
+        const first = seenKeys.values().next().value;
+        seenKeys.delete(first);
+      }
+    }
+
+    const now = Date.now();
+    const cooldown = opts.cooldown !== undefined ? opts.cooldown : 8000;
+    if (!opts.force && clean === lastMsg && (now - lastMsgAt) < cooldown) {
+      return false;
+    }
+
+    lastMsg = clean;
+    lastMsgAt = now;
+    mascotEl.classList.add('visible');
+    mascotEl.classList.remove('hidden');
+    textEl.textContent = clean;
+    bubble.classList.add('show');
+    triggerHop();
+
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), duration);
+    return true;
+  }
+
+  function react(event, data = {}, duration = 3800) {
+    if (data && data.key && seenKeys.has(data.key)) return false;
+    const line = pickLine(event, data);
+    return say(line, duration, {
+      key: data ? data.key : undefined,
+      force: Boolean(data && data.force),
+      cooldown: (data && data.cooldown !== undefined) ? data.cooldown : 4000
+    });
+  }
+
+  function resetSession() {
+    seenKeys.clear();
+    lastMsg = '';
+    lastMsgAt = 0;
+    hideBubble();
+  }
+
+  bubble.addEventListener('click', e => {
+    e.stopPropagation();
+    hideBubble();
+  });
+
+  avatar.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!sessionActive) return;
+    if (bubble.classList.contains('show')) {
+      hideBubble();
+    } else {
+      react('tap', { force: true, cooldown: 0 }, 3000);
+    }
+  });
+
+  avatar.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      avatar.click();
+    }
+  });
+
+  window.__mascot = { setVisible, say, react, hideBubble, resetSession };
 }
 
-document.addEventListener('DOMContentLoaded', () => initMascotCompanion());
+if (document.body) initMascotCompanion();
+else document.addEventListener('DOMContentLoaded', () => initMascotCompanion());
 
 function initNoorAiAssistant(options = {}) {
   if (document.getElementById('noorAiFab')) return window.__noorAi;

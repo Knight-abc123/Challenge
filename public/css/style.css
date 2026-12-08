@@ -665,21 +665,41 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
 }
 
 /* Live-Session Student NOOR-O Mascot (Proportionally scaled with display size) */
+/* Live-Session Student NOOR-O Mascot (Proportionally scaled with display size) */
 .mascot-container {
   position: fixed;
   bottom: calc(5.2rem * var(--ui-scale));
   left: calc(1rem * var(--ui-scale));
   z-index: 45;
-  display: none;
+  display: flex;
   align-items: flex-end;
+  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: transform 0.28s var(--ease), opacity 0.22s ease;
+  transform: translate3d(0, 16px, 0) scale(0.9);
+  transform-origin: bottom left;
+  transition: transform 0.26s var(--ease), opacity 0.2s ease, visibility 0s linear 0.26s;
 }
-.mascot-container.visible { display: flex; }
-.mascot-container.hidden { opacity: 0; pointer-events: none; transform: translateY(20px) scale(0.9); }
+.mascot-container.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: transform 0.26s var(--ease), opacity 0.2s ease, visibility 0s;
+}
+.mascot-container.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, 16px, 0) scale(0.9);
+}
+@media (max-width: 900px) {
+  body:has(.site-footer:not(.minimized)) .mascot-container {
+    bottom: calc(7.6rem + 0.4rem * var(--ui-scale));
+  }
+}
 .mascot-avatar {
-  width: calc(6.2rem * var(--ui-scale));
-  height: calc(6.2rem * var(--ui-scale));
+  width: calc(5.6rem * var(--ui-scale));
+  height: calc(5.6rem * var(--ui-scale));
   border-radius: 50%;
   background: var(--surface);
   border: calc(3px * var(--ui-scale)) solid var(--text);
@@ -688,26 +708,37 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
   align-items: center;
   justify-content: center;
   pointer-events: auto;
+  cursor: pointer;
   position: relative;
   flex-shrink: 0;
+  transition: transform 0.16s var(--ease);
 }
-.mascot-avatar svg { width: calc(4.4rem * var(--ui-scale)); height: calc(4.4rem * var(--ui-scale)); fill: currentColor; }
+.mascot-avatar:active { transform: scale(0.92); }
+.mascot-avatar.is-talking { animation: mascotHop 0.42s var(--ease); }
+@keyframes mascotHop {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-7px) scale(1.06) rotate(-4deg); }
+  70% { transform: translateY(1px) scale(0.98) rotate(2deg); }
+  100% { transform: translateY(0) scale(1) rotate(0deg); }
+}
+.mascot-avatar svg { width: calc(4rem * var(--ui-scale)); height: calc(4rem * var(--ui-scale)); fill: currentColor; }
 .mascot-bubble {
   position: absolute;
-  bottom: calc(100% - (1.15rem * var(--ui-scale)));
-  left: calc(100% - (0.55rem * var(--ui-scale)));
+  bottom: calc(100% - (1.05rem * var(--ui-scale)));
+  left: calc(100% - (0.5rem * var(--ui-scale)));
   width: max-content;
-  max-width: min(calc(19.5rem * var(--ui-scale)), calc(100vw - 8.5rem));
+  max-width: min(calc(18.5rem * var(--ui-scale)), calc(100vw - 8rem));
   background: var(--surface);
   color: var(--text);
   border: calc(2px * var(--ui-scale)) solid var(--text);
-  border-radius: calc(1.25rem * var(--ui-scale)) calc(1.25rem * var(--ui-scale)) calc(1.25rem * var(--ui-scale)) calc(0.25rem * var(--ui-scale));
-  padding: calc(0.75rem * var(--ui-scale)) calc(1.15rem * var(--ui-scale));
-  font-size: calc(0.96rem * var(--ui-scale));
+  border-radius: calc(1.2rem * var(--ui-scale)) calc(1.2rem * var(--ui-scale)) calc(1.2rem * var(--ui-scale)) calc(0.25rem * var(--ui-scale));
+  padding: calc(0.68rem * var(--ui-scale)) calc(1.05rem * var(--ui-scale));
+  font-size: calc(0.92rem * var(--ui-scale));
   font-weight: 700;
   line-height: 1.35;
+  word-break: break-word;
   box-shadow: var(--shadow-lg);
-  pointer-events: auto;
+  pointer-events: none;
   opacity: 0;
   visibility: hidden;
   transform: translate3d(-8px, 10px, 0) scale(0.92);
@@ -718,6 +749,7 @@ html[data-no-anim="1"] *, html[data-no-anim="1"] *::before, html[data-no-anim="1
 .mascot-bubble.show {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
   transform: translate3d(0, 0, 0) scale(1);
   transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s;
 }
