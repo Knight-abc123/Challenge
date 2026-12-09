@@ -1,0 +1,8 @@
+Challenge is a free and open-source multiplayer quiz platform built as a privacy-respecting alternative to Kahoot.
+
+Features:
+- Join live interactive quiz sessions straight from your Android device
+- Self-hostable Node.js backend included in the open-source repository
+- Clean, fast experience with zero ads and zero trackers
+- Optional NOOR-O AI assistant (proprietary, Google based.)
+- Import/export challenges in .json

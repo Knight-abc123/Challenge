@@ -1,0 +1,1 @@
+Free and open-source live quiz client, a FOSS Kahoot alternative

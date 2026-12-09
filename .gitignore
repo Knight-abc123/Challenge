@@ -11,3 +11,4 @@ android-app/build/
 server.pid
 .env.*
 *.save
+*.jks
