@@ -32,7 +32,7 @@
   <main class="main-container" style="gap:1.15rem;justify-content:center;">
     <!-- Step 1: Role Choice View -->
     <section id="roleChoiceView" class="auth-card auth-panel-anim" style="text-align:center;display:none;">
-      <h2 style="margin:0 0 0.5rem;">Welcome to the Challenge app</h2>
+      <h2 style="margin:0 0 0.5rem;">Welcome to Challenge</h2>
       <p style="margin:0 0 1.4rem;font-size:0.9rem;color:var(--text-secondary);">Choose whether you are a Teacher or a Student to continue.</p>
       <div class="role-choices-grid">
         <button type="button" class="role-choice-btn" id="pickTeacherBtn">
@@ -138,7 +138,7 @@
       <div class="footer-left-links">
         <span>v1.13</span>
         <a class="footer-link" href="/privacy">Privacy Policy</a>
-        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="mailto:Support@FaresFares.org?subject=Support%20-%20Challenge">Support</a>
         <a class="footer-link" href="/install">Install App</a>
         <a class="footer-link" href="https://FaresFares.org" target="_blank" rel="noopener">FaresFares.org</a>
       </div>
@@ -338,8 +338,8 @@
         authFormView.style.display = 'none';
         roleChoiceView.style.display = 'block';
         switchRoleBtn.style.display = 'none';
-        document.getElementById('authTopTitle').textContent = 'Challenges';
-        document.title = 'Challenges';
+        document.getElementById('authTopTitle').textContent = 'Challenge';
+        document.title = 'Challenge';
         history.replaceState(null, '', '/?choose=1');
       };
       if (animate) animateSwap(authFormView, roleChoiceView, doShow);
@@ -358,7 +358,7 @@
         authFormView.style.display = 'flex';
         switchRoleBtn.style.display = 'inline-flex';
         switchRoleBtn.textContent = role === 'student' ? 'Switch to Teacher' : 'Switch to Student';
-        document.getElementById('authTopTitle').textContent = `Challenges \u2014 ${roleLabel}`;
+        document.getElementById('authTopTitle').textContent = `Challenge \u2014 ${roleLabel}`;
         document.title = `${roleLabel} Sign Up / Sign In`;
         authEmail.placeholder = role === 'student' ? 'student@example.com' : 'teacher@example.com';
         forgotEmail.placeholder = authEmail.placeholder;

@@ -141,7 +141,7 @@
       <div class="footer-left-links">
         <span>v1.13</span>
         <a class="footer-link" href="/privacy">Privacy Policy</a>
-        <a class="footer-link" href="mailto:challenge.support.xyz@gmail.com?subject=Support%20-%20Challenge">Support</a>
+        <a class="footer-link" href="mailto:Support@FaresFares.org?subject=Support%20-%20Challenge">Support</a>
         <a class="footer-link" href="/install">Install App</a>
         <a class="footer-link" href="https://FaresFares.org" target="_blank" rel="noopener">FaresFares.org</a>
       </div>
@@ -1224,7 +1224,7 @@
             const pushOff = localStorage.getItem('webPushNotifsOff') === '1';
             if (!inAppOff) showToast(payload.message, Boolean(payload.isError));
             if (!pushOff && 'Notification' in window && Notification.permission === 'granted') {
-              try { new Notification('Challenges', { body: payload.message, icon: '/icon-192.png' }); } catch {}
+              try { new Notification('Challenge', { body: payload.message, icon: '/icon-192.png' }); } catch {}
             }
           }
         } else if (type === 'preferences_updated' && window.__mascot) {

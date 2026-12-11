@@ -1,0 +1,24 @@
+Categories:
+  - Games
+License: MIT
+AuthorName: Knight-abc123
+SourceCode: https://github.com/Knight-abc123/Challenge
+IssueTracker: https://github.com/Knight-abc123/Challenge/issues
+
+AutoName: Challenge
+
+RepoType: git
+Repo: https://github.com/Knight-abc123/Challenge.git
+
+Builds:
+  - versionName: '1.14'
+    versionCode: 3
+    commit: v1.14
+    subdir: android-app/app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version v%v
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+(\.[0-9]+)?$
+CurrentVersion: '1.14'
+CurrentVersionCode: 3
