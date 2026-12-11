@@ -41,7 +41,7 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 
 public class MainActivity extends Activity {
-    private static final String BASE_URL = "https://challenge.503305404.xyz";
+    private static final String BASE_URL = "https://challenge.faresfares.org";
     private static final int FILE_CHOOSER_REQ = 1001;
 
     private FrameLayout rootLayout;
@@ -119,7 +119,8 @@ public class MainActivity extends Activity {
                     return true;
                 }
 
-                if ("challenge.503305404.xyz".equals(uri.getHost())) {
+                String host = uri.getHost();
+        if ("challenge.faresfares.org".equals(host) || "challenge.503305404.xyz".equals(host)) {
                     return false;
                 }
 

@@ -10,8 +10,8 @@ android {
         applicationId "xyz.knight503305404.challenge"
         minSdk 24
         targetSdk 34
-        versionCode 3        // Bump this literal integer before each release tag
-        versionName "1.14"   // Must match your release tag (e.g., v1.14)
+        versionCode 4        // Bump this literal integer before each release tag
+        versionName "1.15"   // Must match your release tag (e.g., v1.14)
     }
 
     dependenciesInfo {
