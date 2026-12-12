@@ -1,0 +1,91 @@
+name: Build Desktop Apps (AppImage & EXE)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional tag (e.g. v1.13.0-desktop) to publish to GitHub Releases"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - "desktop-app/**"
+      - "public/icon-512.png"
+      - ".github/workflows/build-desktop.yml"
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Sync icon
+        run: |
+          mkdir -p desktop-app/build
+          cp public/icon-512.png desktop-app/build/icon.png
+
+      - name: Install & build AppImage
+        working-directory: desktop-app
+        run: |
+          npm install
+          npx electron-builder --linux AppImage --publish never
+
+      - name: Upload Linux AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Challenge-Linux-AppImage
+          path: desktop-app/dist/*.AppImage
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Sync icon
+        shell: bash
+        run: |
+          mkdir -p desktop-app/build
+          cp public/icon-512.png desktop-app/build/icon.png
+
+      - name: Install & build Windows EXE
+        working-directory: desktop-app
+        run: |
+          npm install
+          npx electron-builder --win nsis portable --publish never
+
+      - name: Upload Windows EXE artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Challenge-Windows-EXE
+          path: desktop-app/dist/*.exe
+
+  publish-release:
+    needs: [build-linux, build-windows]
+    if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Attach to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          files: release-files/*
