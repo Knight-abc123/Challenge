@@ -49,23 +49,24 @@ jobs:
           }
           '
 
-          if [ -f "release.keystore" ]; then
-            KS_PASS="${KEYSTORE_PASS}"
-            KEY_ALIAS="${KEY_ALIAS}"
-            KEY_PASS="${KEY_PASS}"
-          else
-            echo "KEYSTORE_BASE64 secret not found or invalid; generating fallback keystore"
-            keytool -genkey -v -keystore release.keystore -alias challenge -keyalg RSA -keysize 2048 -validity 10000 -storepass android123 -keypass android123 -dname "CN=Challenge,O=Knight,C=US"
-            KS_PASS="android123"
-            KEY_ALIAS="challenge"
-            KEY_PASS="android123"
+          if [ ! -f "release.keystore" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "ERROR: Missing signing secrets (KEYSTORE_BASE64, KEYSTORE_PASS, KEY_ALIAS, KEY_PASS)."
+            exit 1
           fi
 
           "$BUILD_TOOLS_DIR/zipalign" -p -f 4 android-app/app/build/outputs/apk/release/app-release-unsigned.apk Challenge-aligned.apk
-          "$BUILD_TOOLS_DIR/apksigner" sign --ks release.keystore --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" --ks-key-alias "$KEY_ALIAS" --out Challenge.apk Challenge-aligned.apk
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks release.keystore \
+            --ks-pass env:KEYSTORE_PASS \
+            --key-pass env:KEY_PASS \
+            --ks-key-alias "$KEY_ALIAS" \
+            --out Challenge.apk \
+            Challenge-aligned.apk
+
+          "$BUILD_TOOLS_DIR/apksigner" verify --print-certs Challenge.apk
 
       - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Challenge-APK
           path: Challenge.apk
