@@ -10,8 +10,8 @@
     "build:win": "electron-builder --win nsis portable --publish never"
   },
   "devDependencies": {
-    "electron": "45.7.0",
-    "electron-builder": "^26.18.1"
+    "electron": "^44.0.0 || ^45.0.0",
+    "electron-builder": "^26.15.0"
   },
   "build": {
     "appId": "org.faresfares.challenge",
@@ -22,35 +22,41 @@
     },
     "files": [
       "main.js",
-      "preload.js"tron');
-
-contextBridge.exposeInMainWorld('DesktopBridge', {
-  isDesktopApp: true,
-  platform: process.platform,
-  version: '1.13.0'
-});
-
-try {
-  webFrame.executeJavaScript(`
-    (function() {
-      const orig = window.matchMedia && window.matchMedia.bind(window);
-      if (orig) {
-        window.matchMedia = function(query) {
-          if (typeof query === 'string' && query.includes('display-mode: standalone')) {
-            return {
-              matches: true,
-              media: query,
-              onchange: null,
-              addListener: function() {},
-              removeListener: function() {},
-              addEventListener: function() {},
-              removeEventListener: function() {},
-              dispatchEvent: function() { return false; }
-            };
-          }
-          return orig(query);
-        };
+      "preload.js",
+      "package.json",
+      "build/**/*"
+    ],
+    "protocols": [
+      {
+        "name": "Challenge Auth",
+        "schemes": ["challengesapp"]
       }
-    })();
-  `);
-} catch {}
+    ],
+    "linux": {
+      "target": [
+        { "target": "AppImage", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.png",
+      "category": "Education",
+      "mimeTypes": ["x-scheme-handler/challengesapp"],
+      "artifactName": "Challenge-${version}-${arch}.AppImage"
+    },
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "Challenge-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Challenge-Portable-${version}.exe"
+    }
+  }
+}
