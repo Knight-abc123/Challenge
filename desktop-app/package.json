@@ -1,7 +1,7 @@
 {
   "name": "challenge-desktop",
   "productName": "Challenge",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "description": "Real-time interactive MCQ challenges and written quizzes desktop client",
   "main": "main.js",
   "scripts": {
@@ -29,22 +29,41 @@
     "protocols": [
       {
         "name": "Challenge Auth",
-        "schemes": ["challengesapp"]
+        "schemes": [
+          "challengesapp"
+        ]
       }
     ],
     "linux": {
       "target": [
-        { "target": "AppImage", "arch": ["x64"] }
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "build/icon.png",
       "category": "Education",
-      "mimeTypes": ["x-scheme-handler/challengesapp"],
+      "mimeTypes": [
+        "x-scheme-handler/challengesapp"
+      ],
       "artifactName": "Challenge-${version}-${arch}.AppImage"
     },
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "build/icon.png"
     },

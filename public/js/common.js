@@ -567,15 +567,15 @@ function initDisplayControls(onViewChange) {
 
   const fl = document.querySelector('.footer-left-links');
   if (fl) {
-    const existing = fl.querySelector('a[href="/install"]');
+    const existing = fl.querySelector('a[href="https://FaresFares.org/challenge/install"]');
     if (isRunningAsApp()) {
       if (existing) existing.remove();
     } else if (!existing) {
       const inst = document.createElement('a');
       inst.className = 'footer-link';
-      inst.href = '/install';
+      inst.href = 'https://FaresFares.org/challenge/install';
       inst.textContent = 'Install App';
-      const siteLink = fl.querySelector('a[href*="503305404.xyz"]');
+      const siteLink = fl.querySelector('a[href*="FaresFares.org"]');
       if (siteLink) fl.insertBefore(inst, siteLink);
       else fl.appendChild(inst);
     }
